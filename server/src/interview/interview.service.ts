@@ -1,5 +1,6 @@
 import { Injectable, Logger, ForbiddenException } from '@nestjs/common';
 import { createHash } from 'crypto';
+import { AnswerType, buildCodeReviewBlock, normalizeAnswerType, normalizeLanguage, resolveAnswerType } from './answer-type';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -366,8 +367,8 @@ export class InterviewService {
     }
 
     const formatInstruction = streaming
-      ? `\n\nWrite plain text only — no JSON, no markdown, no bullet points.\n\nAfter the question, on a new line write exactly "---" and then write the ideal answer key points (for internal scoring use only).`
-      : `\n\nRespond with valid JSON only: {"question": "...", "context": "..."}\nThe "context" field should contain ideal answer key points for internal scoring.`;
+      ? `\n\nWrite plain text only — no JSON, no markdown, no bullet points.\n\nAfter the question, on a new line write exactly "---" and then write the ideal answer key points (for internal scoring use only).\n\nEnd the answer key with one final line: "ANSWER_TYPE: code" if the question asks the candidate to write code (a function, class, query or algorithm), otherwise "ANSWER_TYPE: text".`
+      : `\n\nRespond with valid JSON only: {"question": "...", "context": "...", "answerType": "text"}\nThe "context" field should contain ideal answer key points for internal scoring. Set "answerType" to "code" if the question asks the candidate to write code (a function, class, query or algorithm), otherwise "text".`;
 
     return [
       { role: 'system', content: systemMsg },
@@ -435,13 +436,29 @@ export class InterviewService {
         }
       }
 
+      if (questionData) {
+        const declared = questionData.answerType;
+        const { context: keyText, answerType } = resolveAnswerType(questionData.question ?? '', questionData.context ?? '');
+        questionData.context = keyText || 'No structured context available';
+        questionData.answerType = declared === 'code' || declared === 'text' ? declared : answerType;
+      }
+
       return questionData;
       
     } catch (error) {
       this.logger.error('Error generating question:', error);
       throw new Error(`Failed to generate question: ${error.message}`);
     }
-  }  async evaluateAnswer(question: string, answer: string, role: string, difficulty: string = 'medium', answerKey?: string): Promise<any> {
+  }  async evaluateAnswer(
+    question: string,
+    answer: string,
+    role: string,
+    difficulty: string = 'medium',
+    answerKey?: string,
+    opts: { answerType?: AnswerType | string; language?: string } = {},
+  ): Promise<any> {
+    const answerType = normalizeAnswerType(opts.answerType);
+    const language = normalizeLanguage(opts.language);
     try {
       // Normalize and validate inputs
       role = this.normalizeRole(role);
@@ -459,7 +476,7 @@ export class InterviewService {
       // Try to get from cache first
       // Hash the full inputs: the old key kept only the first 50 base64 characters,
       // which covered just the question, so different answers shared one grade.
-      const cacheKey = `evaluation:${this.hashKey(question, answer, role, difficulty, answerKey)}`;
+      const cacheKey = `evaluation:${this.hashKey(question, answer, role, difficulty, answerKey, answerType, language)}`;
       const cachedEvaluation = await this.cacheService.get<any>(cacheKey);
       
       if (cachedEvaluation && typeof cachedEvaluation === 'object' && cachedEvaluation.score !== undefined) {
@@ -475,7 +492,7 @@ export class InterviewService {
 
       const evalPromptConfig = getPromptConfig(role, difficulty);
       const systemMsg = evalPromptConfig.evaluator.persona;
-      const userMsg = `Question: "${question}"\nCandidate's answer: "${answer}"${this.buildAnswerKeyBlock(answerKey)}\n\n${evalPromptConfig.evaluator.scoringNote}\n\nAcknowledge what they did well, gently note gaps, stay encouraging. Keep it to 2-4 sentences.\n\nRespond with valid JSON only: {"score": <integer 1-10>, "feedback": "...", "improvement_areas": "..."}`;
+      const userMsg = `Question: "${question}"\nCandidate's answer: "${answer}"${this.buildAnswerKeyBlock(answerKey)}${buildCodeReviewBlock(answerType, language)}\n\n${evalPromptConfig.evaluator.scoringNote}\n\nAcknowledge what they did well, gently note gaps, stay encouraging. Keep it to 2-4 sentences.\n\nRespond with valid JSON only: {"score": <integer 1-10>, "feedback": "...", "improvement_areas": "..."}`;
 
       let text: string;
       try {
@@ -567,20 +584,29 @@ export class InterviewService {
       const question = sepMatch
         ? accumulated.slice(0, sepMatch.index).trim()
         : accumulated.trim();
-      const questionContext = sepMatch
+      const rawContext = sepMatch
         ? accumulated.slice((sepMatch.index ?? 0) + sepMatch[0].length).trim()
-        : 'No structured context available';
+        : '';
+      const { context: keyText, answerType } = resolveAnswerType(question, rawContext);
+      const questionContext = keyText || 'No structured context available';
 
       yield {
         type: 'done',
-        data: { question, context: questionContext, role, difficulty, timestamp: new Date().toISOString() },
+        data: { question, context: questionContext, answerType, role, difficulty, timestamp: new Date().toISOString() },
       };
     } catch (error) {
       this.logger.warn(`AI question stream failed, using fallback question: ${error.message}`);
       const fallback = this.getFallbackQuestion(role, difficulty, context);
       yield {
         type: 'done',
-        data: { ...fallback, role, difficulty, timestamp: new Date().toISOString(), isFallback: true },
+        data: {
+          ...fallback,
+          answerType: resolveAnswerType(fallback?.question ?? '', '').answerType,
+          role,
+          difficulty,
+          timestamp: new Date().toISOString(),
+          isFallback: true,
+        },
       };
     }
   }
@@ -591,7 +617,10 @@ export class InterviewService {
     role: string,
     difficulty: string = 'medium',
     answerKey?: string,
+    opts: { answerType?: AnswerType | string; language?: string } = {},
   ): AsyncGenerator<{ type: string; content?: string; data?: any }> {
+    const answerType = normalizeAnswerType(opts.answerType);
+    const language = normalizeLanguage(opts.language);
     role = this.normalizeRole(role);
     this.validateRole(role);
     if (!question?.trim()) throw new Error('Question is required');
@@ -600,7 +629,7 @@ export class InterviewService {
 
     const evalPromptConfig = getPromptConfig(role, difficulty);
     const systemMsg = evalPromptConfig.evaluator.persona;
-    const userMsg = `Question asked: "${question}"\nCandidate's response: "${answer}"${this.buildAnswerKeyBlock(answerKey)}\n\n${evalPromptConfig.evaluator.scoringNote}\n\nAcknowledge what they did well (even briefly), gently note what was missing if anything, stay encouraging. Keep it to 2-4 sentences.\n\nUse this EXACT output format — do not deviate:\nLine 1: SCORE: [a single integer from 1 to 10]\nLines 2 onwards: [2-4 sentences of warm, conversational feedback as Alex]\nThen a line with exactly "---"\nThen: [1-2 sentences of friendly advice on what to study or improve, phrased as genuine guidance]`;
+    const userMsg = `Question asked: "${question}"\nCandidate's response: "${answer}"${this.buildAnswerKeyBlock(answerKey)}${buildCodeReviewBlock(answerType, language)}\n\n${evalPromptConfig.evaluator.scoringNote}\n\nAcknowledge what they did well (even briefly), gently note what was missing if anything, stay encouraging. Keep it to 2-4 sentences.\n\nUse this EXACT output format — do not deviate:\nLine 1: SCORE: [a single integer from 1 to 10]\nLines 2 onwards: [2-4 sentences of warm, conversational feedback as Alex]\nThen a line with exactly "---"\nThen: [1-2 sentences of friendly advice on what to study or improve, phrased as genuine guidance]`;
 
     try {
       let accumulated = '';

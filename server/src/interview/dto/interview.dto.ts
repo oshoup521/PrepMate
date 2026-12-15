@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsOptional, IsEnum, IsNumber, Min, Max, Length, IsArray, ValidateNested, IsUUID, IsBoolean } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsEnum, IsNumber, Min, Max, Length, IsArray, ValidateNested, IsUUID, IsBoolean, IsIn } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreateSessionDto {
@@ -108,6 +108,14 @@ export class EvaluateAnswerDto {
   @IsString({ message: 'Answer key must be a string' })
   @Length(0, 4000, { message: 'Answer key must be less than 4000 characters' })
   answerKey?: string;
+  @IsOptional()
+  @IsIn(['text', 'code'], { message: 'Answer type must be "text" or "code"' })
+  answerType?: 'text' | 'code';
+
+  @IsOptional()
+  @IsString({ message: 'Language must be a string' })
+  @Length(1, 30, { message: 'Language must be between 1 and 30 characters' })
+  language?: string;
 }
 
 export class SessionParamsDto {

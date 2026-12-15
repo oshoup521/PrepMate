@@ -1,7 +1,12 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import RoleSelector from './RoleSelector';
 import ChatInterface from './ChatInterface';
+import AnswerText from './AnswerText';
+import { fenceCode, getLanguageLabel, looksLikeCodingQuestion } from '../utils/codeAnswer';
+
+// The code editor is only loaded when a coding question comes up.
+const CodeAnswerEditor = lazy(() => import('./CodeAnswerEditor'));
 import InterviewSummary from './InterviewSummary';
 import ConfettiEffect from './ConfettiEffect';
 import { LoadingCard, Button } from './LoadingSpinner';
@@ -87,6 +92,10 @@ const InterviewSession = () => {
   // Ideal-answer points generated with the question; sent to the grader so it
   // scores against what a strong answer should cover.
   const [currentAnswerKey, setCurrentAnswerKey] = useState('');
+  // 'code' when the interviewer tagged the question as a coding one; '' when unknown
+  const [currentAnswerType, setCurrentAnswerType] = useState('');
+  // Which input the candidate sees: the chat box ('text') or the code editor ('code')
+  const [answerMode, setAnswerMode] = useState('text');
   const [summary, setSummary] = useState(null);
   const [showConfetti, setShowConfetti] = useState(false);
   
@@ -212,7 +221,7 @@ const InterviewSession = () => {
       
       if (!hasAnswerForLastQuestion && session.questions?.[lastQuestionIndex]) {
         setCurrentQuestion(session.questions[lastQuestionIndex]);
-        setCurrentAnswerKey('');
+        setCurrentAnswerKey(''); setCurrentAnswerType('');
       } else {
         // Generate new question using session data
         console.log('Generating new question for resumed session:', { role: session.role, difficulty: session.difficulty });
@@ -337,7 +346,7 @@ const InterviewSession = () => {
             );
           });
           setCurrentQuestion(data.question);
-          setCurrentAnswerKey(data.isFallback ? '' : (data.context || ''));
+          setCurrentAnswerKey(data.isFallback ? '' : (data.context || '')); setCurrentAnswerType(data.answerType || '');
         },
         (error) => {
           console.error('Question stream error:', error);
@@ -349,7 +358,7 @@ const InterviewSession = () => {
             }
             return [...prev, { sender: 'ai', text: fallback }];
           });
-          setCurrentQuestion(fallback); setCurrentAnswerKey('');
+          setCurrentQuestion(fallback); setCurrentAnswerKey(''); setCurrentAnswerType('');
         },
       );
     } catch (error) {
@@ -363,7 +372,7 @@ const InterviewSession = () => {
         }
         return [...prev, { sender: 'ai', text: fallbackQuestion }];
       });
-      setCurrentQuestion(fallbackQuestion); setCurrentAnswerKey('');
+      setCurrentQuestion(fallbackQuestion); setCurrentAnswerKey(''); setCurrentAnswerType('');
       scrollToBottom(200);
     } finally {
       setIsGeneratingQuestion(false);
@@ -416,7 +425,7 @@ const InterviewSession = () => {
             );
           });
           setCurrentQuestion(data.question);
-          setCurrentAnswerKey(data.isFallback ? '' : (data.context || ''));
+          setCurrentAnswerKey(data.isFallback ? '' : (data.context || '')); setCurrentAnswerType(data.answerType || '');
         },
         (error) => {
           console.error('Question stream error:', error);
@@ -429,7 +438,7 @@ const InterviewSession = () => {
             }
             return [...prev, { sender: 'ai', text: fallback }];
           });
-          setCurrentQuestion(fallback); setCurrentAnswerKey('');
+          setCurrentQuestion(fallback); setCurrentAnswerKey(''); setCurrentAnswerType('');
         },
       );
     } catch (error) {
@@ -443,14 +452,26 @@ const InterviewSession = () => {
         }
         return [...prev, { sender: 'ai', text: fallbackQuestion }];
       });
-      setCurrentQuestion(fallbackQuestion); setCurrentAnswerKey('');
+      setCurrentQuestion(fallbackQuestion); setCurrentAnswerKey(''); setCurrentAnswerType('');
       scrollToBottom(200);
     } finally {
       setIsGeneratingQuestion(false);
     }
   };
 
-  const handleAnswer = async (answer) => {
+  // Show the code editor for coding questions; the candidate can still switch.
+  useEffect(() => {
+    if (!currentQuestion) return;
+    const isCoding = currentAnswerType
+      ? currentAnswerType === 'code'
+      : looksLikeCodingQuestion(currentQuestion);
+    setAnswerMode(isCoding ? 'code' : 'text');
+  }, [currentQuestion, currentAnswerType]);
+
+  const handleCodeAnswer = (code, languageId) =>
+    handleAnswer(fenceCode(code, languageId), { answerType: 'code', language: getLanguageLabel(languageId) });
+
+  const handleAnswer = async (answer, answerMeta = {}) => {
     if (!answer.trim() || !currentQuestion) return;
 
     const timeTaken = stopTimer();
@@ -488,6 +509,7 @@ const InterviewSession = () => {
             (data) => resolve(data),
             (error) => reject(error),
             currentAnswerKey,
+            answerMeta,
           );
         });
       } catch (evalError) {
@@ -623,7 +645,7 @@ const InterviewSession = () => {
     setCurrentSession(null);
     setMessages([]);
     setCurrentQuestion('');
-    setCurrentAnswerKey('');
+    setCurrentAnswerKey(''); setCurrentAnswerType('');
     setSummary(null);
     setShowConfetti(false);
     setQuestionTimings([]);
@@ -980,9 +1002,10 @@ const InterviewSession = () => {
                           {/* User Message */}
                           <div className="text-right">
                             <div className="inline-block px-5 py-4 rounded-2xl shadow-md max-w-3xl bg-gradient-to-r from-forest to-forest/90 dark:from-sage dark:to-sage/90 text-white">
-                              <p className="text-base leading-relaxed whitespace-pre-wrap text-left">
-                                {message.text}
-                              </p>
+                              <AnswerText
+                                text={message.text}
+                                className="text-base leading-relaxed text-left"
+                              />
                             </div>
                             
                             {/* Evaluation Score */}
@@ -1120,8 +1143,18 @@ const InterviewSession = () => {
       <div className="interview-input-bar bg-white/90 dark:bg-dark-bg/90 backdrop-blur-xl border-t border-forest/10 dark:border-sage/20 shadow-lg z-40">
         <div className="container-responsive py-3 sm:py-4">
           <div className="max-w-5xl mx-auto">
+            {answerMode === 'code' ? (
+              <Suspense fallback={<div className="text-sm text-light-text/60 dark:text-dark-text/60 py-6 text-center">Loading code editor...</div>}>
+                <CodeAnswerEditor
+                  onSubmit={handleCodeAnswer}
+                  onSwitchToText={() => setAnswerMode('text')}
+                  disabled={isLoading || isGeneratingQuestion || !currentQuestion || isEndingInterview}
+                />
+              </Suspense>
+            ) : (
+            <>
             <ChatInterface
-              onSendMessage={handleAnswer}
+              onSendMessage={(text) => handleAnswer(text)}
               disabled={isLoading || isGeneratingQuestion || !currentQuestion || isEndingInterview}
               placeholder={
                 isEndingInterview
@@ -1133,6 +1166,19 @@ const InterviewSession = () => {
                       : "Preparing interview..."
               }
             />
+            {currentQuestion && !isEndingInterview && (
+              <div className="mt-2 text-right">
+                <button
+                  type="button"
+                  onClick={() => setAnswerMode('code')}
+                  className="text-xs text-forest dark:text-sage hover:underline"
+                >
+                  Answer with code instead
+                </button>
+              </div>
+            )}
+            </>
+            )}
           </div>
         </div>
       </div>

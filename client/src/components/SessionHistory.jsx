@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import AnswerText from './AnswerText';
 import { useParams, useNavigate } from 'react-router-dom';
 import interviewService from '../services/interviewService';
 import { LoadingPage, Button } from './LoadingSpinner';
@@ -270,7 +271,7 @@ const SessionHistory = () => {
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-green-600 dark:text-green-400 uppercase tracking-wide mb-1">Your Answer</p>
-                    <p className="text-light-text/80 dark:text-dark-text/80 leading-relaxed">{session.answers[index]}</p>
+                    <AnswerText text={session.answers[index]} className="text-light-text/80 dark:text-dark-text/80 leading-relaxed" codeClassName="text-light-text dark:text-dark-text" />
                   </div>
                 </div>
               ) : (

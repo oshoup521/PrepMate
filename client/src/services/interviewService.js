@@ -114,7 +114,7 @@ export const interviewService = {
     }
   },
 
-  evaluateAnswerStream: async (question, answer, jobRole, difficulty, onToken, onDone, onError, answerKey) => {
+  evaluateAnswerStream: async (question, answer, jobRole, difficulty, onToken, onDone, onError, answerKey, answerMeta = {}) => {
     const token = localStorage.getItem('token');
     try {
       const response = await fetch(`${API_URL}/interview/evaluate-answer/stream`, {
@@ -129,6 +129,8 @@ export const interviewService = {
           jobRole,
           difficulty,
           ...(answerKey ? { answerKey: answerKey.slice(0, 4000) } : {}),
+          ...(answerMeta.answerType === 'code' ? { answerType: 'code' } : {}),
+          ...(answerMeta.answerType === 'code' && answerMeta.language ? { language: answerMeta.language } : {}),
         }),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);

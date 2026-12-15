@@ -187,6 +187,7 @@ export class InterviewController {
         evaluateAnswerDto.jobRole,
         evaluateAnswerDto.difficulty,
         evaluateAnswerDto.answerKey,
+        { answerType: evaluateAnswerDto.answerType, language: evaluateAnswerDto.language },
       );
     } catch (error) {
       this.logger.error(`Error evaluating answer: ${error.message}`);
@@ -276,6 +277,7 @@ export class InterviewController {
         evaluateAnswerDto.jobRole,
         evaluateAnswerDto.difficulty,
         evaluateAnswerDto.answerKey,
+        { answerType: evaluateAnswerDto.answerType, language: evaluateAnswerDto.language },
       );
       for await (const event of stream) {
         res.write(`data: ${JSON.stringify(event)}\n\n`);
