@@ -15,6 +15,20 @@ export class CreateSessionDto {
   @IsString({ message: 'Description must be a string' })
   @Length(0, 500, { message: 'Description must be less than 500 characters' })
   description?: string;
+
+  @IsOptional()
+  @IsIn(['fresher', 'junior', 'experienced'], { message: 'Experience must be fresher, junior or experienced' })
+  experienceLevel?: 'fresher' | 'junior' | 'experienced';
+
+  @IsOptional()
+  @IsString({ message: 'Job description must be a string' })
+  @Length(0, 4000, { message: 'Job description must be less than 4000 characters' })
+  jobDescription?: string;
+
+  @IsOptional()
+  @IsString({ message: 'Resume must be a string' })
+  @Length(0, 4000, { message: 'Resume must be less than 4000 characters' })
+  resumeText?: string;
 }
 
 export class UpdateSessionDto {
@@ -83,8 +97,9 @@ export class GenerateQuestionDto {
   @Min(1, { message: 'Question number must be at least 1' })
   questionNumber?: number;
 
-  // The interview this question is for, so the server can enforce the free
-  // plan's question limit.
+  // The interview this question is for: the server enforces the free plan's
+  // question limit and reads the experience level, job description and resume
+  // from it, so the client never resends them.
   @IsOptional()
   @IsUUID('4', { message: 'Session ID must be a valid UUID' })
   sessionId?: string;
@@ -122,6 +137,10 @@ export class EvaluateAnswerDto {
   @IsString({ message: 'Language must be a string' })
   @Length(1, 30, { message: 'Language must be between 1 and 30 characters' })
   language?: string;
+
+  @IsOptional()
+  @IsUUID('4', { message: 'Session ID must be a valid UUID' })
+  sessionId?: string;
 }
 
 export class SessionParamsDto {

@@ -57,7 +57,12 @@ export class InterviewController {
         req.user.id, 
         createSessionDto.jobRole, 
         createSessionDto.difficulty,
-        createSessionDto.description
+        createSessionDto.description,
+        {
+          experienceLevel: createSessionDto.experienceLevel,
+          jobDescription: createSessionDto.jobDescription,
+          resumeText: createSessionDto.resumeText,
+        },
       );
     } catch (error) {
       this.logger.error(`Error creating session: ${error.message}`);
@@ -161,6 +166,7 @@ export class InterviewController {
         generateQuestionDto.lastAnswer,
         generateQuestionDto.lastScore,
         generateQuestionDto.questionNumber,
+        await this.interviewService.getCandidateProfile(generateQuestionDto.sessionId, req.user.id),
       );
     } catch (error) {
       this.logger.error(`Error generating question: ${error.message}`);
@@ -189,7 +195,11 @@ export class InterviewController {
         evaluateAnswerDto.jobRole,
         evaluateAnswerDto.difficulty,
         evaluateAnswerDto.answerKey,
-        { answerType: evaluateAnswerDto.answerType, language: evaluateAnswerDto.language },
+        {
+          answerType: evaluateAnswerDto.answerType,
+          language: evaluateAnswerDto.language,
+          profile: await this.interviewService.getCandidateProfile(evaluateAnswerDto.sessionId, req.user.id),
+        },
       );
     } catch (error) {
       this.logger.error(`Error evaluating answer: ${error.message}`);
@@ -257,6 +267,7 @@ export class InterviewController {
         generateQuestionDto.lastAnswer,
         generateQuestionDto.lastScore,
         generateQuestionDto.questionNumber,
+        await this.interviewService.getCandidateProfile(generateQuestionDto.sessionId, req.user.id),
       );
       for await (const event of stream) {
         res.write(`data: ${JSON.stringify(event)}\n\n`);
@@ -291,7 +302,11 @@ export class InterviewController {
         evaluateAnswerDto.jobRole,
         evaluateAnswerDto.difficulty,
         evaluateAnswerDto.answerKey,
-        { answerType: evaluateAnswerDto.answerType, language: evaluateAnswerDto.language },
+        {
+          answerType: evaluateAnswerDto.answerType,
+          language: evaluateAnswerDto.language,
+          profile: await this.interviewService.getCandidateProfile(evaluateAnswerDto.sessionId, req.user.id),
+        },
       );
       for await (const event of stream) {
         res.write(`data: ${JSON.stringify(event)}\n\n`);

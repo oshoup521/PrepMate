@@ -1,6 +1,7 @@
 import React from 'react';
 
-const RoleSelector = ({ onRoleSelect, selectedRole, onDifficultySelect, selectedDifficulty }) => {
+// `betweenRoleAndDifficulty` is rendered after the roles, e.g. the experience picker.
+const RoleSelector = ({ onRoleSelect, selectedRole, onDifficultySelect, selectedDifficulty, betweenRoleAndDifficulty = null }) => {
   const roles = [
     {
       id: 'software-engineer',
@@ -181,6 +182,8 @@ const RoleSelector = ({ onRoleSelect, selectedRole, onDifficultySelect, selected
           })}
         </div>
       </div>
+
+      {betweenRoleAndDifficulty}
 
       {/* Difficulty Selection */}
       <div>

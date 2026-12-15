@@ -138,6 +138,8 @@ export const interviewService = {
           ...(answerKey ? { answerKey: answerKey.slice(0, 4000) } : {}),
           ...(answerMeta.answerType === 'code' ? { answerType: 'code' } : {}),
           ...(answerMeta.answerType === 'code' && answerMeta.language ? { language: answerMeta.language } : {}),
+          // Lets the server grade against the candidate's level, job description and resume.
+          ...(answerMeta.sessionId ? { sessionId: answerMeta.sessionId } : {}),
         }),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -175,12 +177,15 @@ export const interviewService = {
   },
 
   // Session management
-  createSession: async (jobRole, difficulty = 'medium', description = null) => {
+  createSession: async (jobRole, difficulty = 'medium', description = null, setup = null) => {
     try {
       const response = await apiClient.post('/interview/sessions', {
         jobRole,
         difficulty,
         description,
+        ...(setup?.experienceLevel ? { experienceLevel: setup.experienceLevel } : {}),
+        ...(setup?.jobDescription ? { jobDescription: setup.jobDescription } : {}),
+        ...(setup?.resumeText ? { resumeText: setup.resumeText } : {}),
       });
       return response.data;
     } catch (error) {

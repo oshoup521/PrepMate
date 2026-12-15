@@ -15,6 +15,19 @@ export class InterviewSession {
   @Column({ nullable: true })
   description: string;
 
+  // Setup screen: 'fresher', 'junior' (1 to 3 years) or 'experienced' (3+ years).
+  // Null for interviews started before the setup screen, or from a coach card.
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  experienceLevel: string | null;
+
+  // Optional text the candidate pasted on the setup screen, used to tailor
+  // questions and grading. Never shown to anyone else.
+  @Column({ type: 'text', nullable: true })
+  jobDescription: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  resumeText: string | null;
+
   @Column('json', { default: '[]' })
   questions: any[];
 

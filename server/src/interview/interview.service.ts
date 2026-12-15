@@ -9,6 +9,17 @@ import { CacheService } from '../cache/cache.service';
 import { UsersService } from '../users/users.service';
 import { AIProviderService, AIPurpose } from '../common/services/ai-provider.service';
 import { getPromptConfig } from './prompts';
+import {
+  CandidateProfile,
+  normalizeProfile,
+  hasProfile,
+  profileFromSession,
+  buildInterviewerProfileBlock,
+  buildQuestionFocusLine,
+  buildGraderProfileBlock,
+  buildSummaryProfileBlock,
+  profileCacheParts,
+} from './candidate-profile';
 
 @Injectable()
 export class InterviewService {
@@ -319,14 +330,16 @@ export class InterviewService {
     lastScore?: number;
     questionNumber?: number;
     streaming: boolean;
+    profile?: CandidateProfile | null;
   }): Array<{ role: 'system' | 'user'; content: string }> {
-    const { role, difficulty, context, lastAnswer, lastScore, questionNumber, streaming } = params;
+    const { role, difficulty, context, lastAnswer, lastScore, questionNumber, streaming, profile } = params;
+    const tailored = hasProfile(profile);
 
     const isFirstQ = !context || !context.includes('Previous questions');
     const promptConfig = getPromptConfig(role, difficulty);
     const { interviewer } = promptConfig;
 
-    const systemMsg = interviewer.persona;
+    const systemMsg = interviewer.persona + buildInterviewerProfileBlock(profile);
 
     let userMsg: string;
 
@@ -355,15 +368,20 @@ export class InterviewService {
         }
       }
 
-      // Interview arc: inject a role-specific behavioral question around Q4-Q5
+      // Interview arc: inject a role-specific behavioral question around Q4-Q5.
+      // A tailored interview has its own arc, with HR and behavioural slots.
       const qNum = questionNumber ?? 2;
-      if (qNum === 4 || qNum === 5) {
+      if (!profile?.experienceLevel && (qNum === 4 || qNum === 5)) {
         parts.push(interviewer.behavioralHint);
       }
 
       parts.push(interviewer.followUpSuffix);
 
       userMsg = parts.join('\n\n');
+    }
+
+    if (tailored) {
+      userMsg += buildQuestionFocusLine(profile, role, isFirstQ ? 1 : questionNumber);
     }
 
     const formatInstruction = streaming
@@ -376,7 +394,23 @@ export class InterviewService {
     ];
   }
 
-  async generateQuestion(role: string, difficulty: string = 'medium', context?: string, lastAnswer?: string, lastScore?: number, questionNumber?: number): Promise<any> {
+  /**
+   * The experience level, job description and resume saved with a session.
+   * Returns null when the session is missing or not this user's, so a bad id
+   * gives an untailored question instead of an error mid-interview.
+   */
+  async getCandidateProfile(sessionId: string | undefined, userId: string): Promise<CandidateProfile | null> {
+    if (!sessionId || !userId) return null;
+    try {
+      const session = await this.interviewSessionRepository.findOne({ where: { id: sessionId, userId } });
+      return profileFromSession(session);
+    } catch (error) {
+      this.logger.warn(`Could not read candidate profile for session ${sessionId}: ${error.message}`);
+      return null;
+    }
+  }
+
+  async generateQuestion(role: string, difficulty: string = 'medium', context?: string, lastAnswer?: string, lastScore?: number, questionNumber?: number, profile?: CandidateProfile | null): Promise<any> {
     try {
       // Normalize and validate inputs
       role = this.normalizeRole(role);
@@ -387,7 +421,7 @@ export class InterviewService {
       // same role and difficulty got the identical first question.
       this.logger.debug(`Generating new question for role: ${role}, difficulty: ${difficulty}`);
 
-      const messages = this.buildQuestionMessages({ role, difficulty, context, lastAnswer, lastScore, questionNumber, streaming: false });
+      const messages = this.buildQuestionMessages({ role, difficulty, context, lastAnswer, lastScore, questionNumber, streaming: false, profile });
 
       const text = await this.callAIWithTimeout<string>(messages, { json: true, purpose: 'interviewer' });
 
@@ -458,7 +492,7 @@ export class InterviewService {
     role: string,
     difficulty: string = 'medium',
     answerKey?: string,
-    opts: { answerType?: AnswerType | string; language?: string } = {},
+    opts: { answerType?: AnswerType | string; language?: string; profile?: CandidateProfile | null } = {},
   ): Promise<any> {
     const answerType = normalizeAnswerType(opts.answerType);
     const language = normalizeLanguage(opts.language);
@@ -479,7 +513,7 @@ export class InterviewService {
       // Try to get from cache first
       // Hash the full inputs: the old key kept only the first 50 base64 characters,
       // which covered just the question, so different answers shared one grade.
-      const cacheKey = `evaluation:${this.hashKey(question, answer, role, difficulty, answerKey, answerType, language)}`;
+      const cacheKey = `evaluation:${this.hashKey(question, answer, role, difficulty, answerKey, answerType, language, ...profileCacheParts(opts.profile))}`;
       const cachedEvaluation = await this.cacheService.get<any>(cacheKey);
       
       if (cachedEvaluation && typeof cachedEvaluation === 'object' && cachedEvaluation.score !== undefined) {
@@ -495,7 +529,7 @@ export class InterviewService {
 
       const evalPromptConfig = getPromptConfig(role, difficulty);
       const systemMsg = evalPromptConfig.evaluator.persona;
-      const userMsg = `Question: "${question}"\nCandidate's answer: "${answer}"${this.buildAnswerKeyBlock(answerKey)}${buildCodeReviewBlock(answerType, language)}\n\n${evalPromptConfig.evaluator.scoringNote}\n\nAcknowledge what they did well, gently note gaps, stay encouraging. Keep it to 2-4 sentences.\n\nRespond with valid JSON only: {"score": <integer 1-10>, "feedback": "...", "improvement_areas": "..."}`;
+      const userMsg = `Question: "${question}"\nCandidate's answer: "${answer}"${this.buildAnswerKeyBlock(answerKey)}${buildCodeReviewBlock(answerType, language)}${buildGraderProfileBlock(opts.profile)}\n\n${evalPromptConfig.evaluator.scoringNote}\n\nAcknowledge what they did well, gently note gaps, stay encouraging. Keep it to 2-4 sentences.\n\nRespond with valid JSON only: {"score": <integer 1-10>, "feedback": "...", "improvement_areas": "..."}`;
 
       let text: string;
       try {
@@ -568,12 +602,13 @@ export class InterviewService {
     lastAnswer?: string,
     lastScore?: number,
     questionNumber?: number,
+    profile?: CandidateProfile | null,
   ): AsyncGenerator<{ type: string; content?: string; data?: any }> {
     role = this.normalizeRole(role);
     this.validateRole(role);
     this.validateDifficulty(difficulty);
 
-    const messages = this.buildQuestionMessages({ role, difficulty, context, lastAnswer, lastScore, questionNumber, streaming: true });
+    const messages = this.buildQuestionMessages({ role, difficulty, context, lastAnswer, lastScore, questionNumber, streaming: true, profile });
 
     try {
       let accumulated = '';
@@ -620,7 +655,7 @@ export class InterviewService {
     role: string,
     difficulty: string = 'medium',
     answerKey?: string,
-    opts: { answerType?: AnswerType | string; language?: string } = {},
+    opts: { answerType?: AnswerType | string; language?: string; profile?: CandidateProfile | null } = {},
   ): AsyncGenerator<{ type: string; content?: string; data?: any }> {
     const answerType = normalizeAnswerType(opts.answerType);
     const language = normalizeLanguage(opts.language);
@@ -632,7 +667,7 @@ export class InterviewService {
 
     const evalPromptConfig = getPromptConfig(role, difficulty);
     const systemMsg = evalPromptConfig.evaluator.persona;
-    const userMsg = `Question asked: "${question}"\nCandidate's response: "${answer}"${this.buildAnswerKeyBlock(answerKey)}${buildCodeReviewBlock(answerType, language)}\n\n${evalPromptConfig.evaluator.scoringNote}\n\nAcknowledge what they did well (even briefly), gently note what was missing if anything, stay encouraging. Keep it to 2-4 sentences.\n\nUse this EXACT output format — do not deviate:\nLine 1: SCORE: [a single integer from 1 to 10]\nLines 2 onwards: [2-4 sentences of warm, conversational feedback as Alex]\nThen a line with exactly "---"\nThen: [1-2 sentences of friendly advice on what to study or improve, phrased as genuine guidance]`;
+    const userMsg = `Question asked: "${question}"\nCandidate's response: "${answer}"${this.buildAnswerKeyBlock(answerKey)}${buildCodeReviewBlock(answerType, language)}${buildGraderProfileBlock(opts.profile)}\n\n${evalPromptConfig.evaluator.scoringNote}\n\nAcknowledge what they did well (even briefly), gently note what was missing if anything, stay encouraging. Keep it to 2-4 sentences.\n\nUse this EXACT output format — do not deviate:\nLine 1: SCORE: [a single integer from 1 to 10]\nLines 2 onwards: [2-4 sentences of warm, conversational feedback as Alex]\nThen a line with exactly "---"\nThen: [1-2 sentences of friendly advice on what to study or improve, phrased as genuine guidance]`;
 
     try {
       let accumulated = '';
@@ -685,7 +720,8 @@ export class InterviewService {
     userId: string, 
     jobRole: string, 
     difficulty: string = 'medium',
-    description?: string
+    description?: string,
+    setup?: Partial<CandidateProfile>,
   ): Promise<InterviewSession> {
     try {
       // Normalize and validate inputs
@@ -697,6 +733,8 @@ export class InterviewService {
       if (description && description.length > 500) {
         throw new Error('Description must be less than 500 characters');
       }
+
+      const profile = normalizeProfile(setup);
 
       // Credit gating: a credit is needed to start. It is used when the first answer is saved.
       const user = await this.usersService.findById(userId);
@@ -711,6 +749,9 @@ export class InterviewService {
         role: jobRole,
         difficulty,
         description,
+        experienceLevel: profile?.experienceLevel ?? null,
+        jobDescription: profile?.jobDescription ?? null,
+        resumeText: profile?.resumeText ?? null,
         questions: [],
         answers: [],
         evaluations: [],
@@ -944,7 +985,7 @@ export class InterviewService {
 
       const summaryPromptConfig = getPromptConfig(session.role, session.difficulty);
       const systemMsg = summaryPromptConfig.summary.persona;
-      const userMsg = `Analyze this ${session.role} interview (difficulty: ${session.difficulty}).\n\n${interviewText}\n\n${summaryPromptConfig.summary.assessmentFocus}\n\nProvide:\n1. Overall performance score (1-10)\n2. Key strengths demonstrated (array of strings)\n3. Areas for improvement (array of strings)\n4. Specific recommendations for skill development (markdown text)\n5. Technical competency assessment (markdown text)\n\nRespond with valid JSON only: {"overallScore": <number>, "strengths": [...], "improvements": [...], "recommendations": "...", "technicalAssessment": "..."}`;
+      const userMsg = `Analyze this ${session.role} interview (difficulty: ${session.difficulty}).${buildSummaryProfileBlock(profileFromSession(session))}\n\n${interviewText}\n\n${summaryPromptConfig.summary.assessmentFocus}\n\nProvide:\n1. Overall performance score (1-10)\n2. Key strengths demonstrated (array of strings)\n3. Areas for improvement (array of strings)\n4. Specific recommendations for skill development (markdown text)\n5. Technical competency assessment (markdown text)\n\nRespond with valid JSON only: {"overallScore": <number>, "strengths": [...], "improvements": [...], "recommendations": "...", "technicalAssessment": "..."}`;
 
       const text = await this.callAIWithTimeout<string>(
         [{ role: 'system', content: systemMsg }, { role: 'user', content: userMsg }],

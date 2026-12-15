@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import RoleSelector from './RoleSelector';
+import { ExperiencePicker, TailorPanel, EXPERIENCE_OPTIONS, experienceLabel } from './InterviewSetupDetails';
 import ChatInterface from './ChatInterface';
 import AnswerText from './AnswerText';
 import { fenceCode, getLanguageLabel, decideAnswerMode } from '../utils/codeAnswer';
@@ -88,6 +89,11 @@ const InterviewSession = () => {
       ? (coachDifficulty === 'easy' ? 'beginner' : coachDifficulty === 'hard' ? 'advanced' : 'intermediate')
       : ''
   );
+  // Optional setup: experience level and a pasted job description or resume.
+  // The server keeps them on the session and uses them for every question and grade.
+  const [experienceLevel, setExperienceLevel] = useState('');
+  const [jobDescription, setJobDescription] = useState('');
+  const [resumeText, setResumeText] = useState('');
   const [currentSession, setCurrentSession] = useState(null);
   const [messages, setMessages] = useState([]);
   const [currentQuestion, setCurrentQuestion] = useState('');
@@ -208,6 +214,9 @@ const InterviewSession = () => {
       sessionIdRef.current = session.id;
       setCurrentSession(session);
       setSelectedRole(session.role);
+      setExperienceLevel(session.experienceLevel || '');
+      setJobDescription(session.jobDescription || '');
+      setResumeText(session.resumeText || '');
       setDifficulty(session.difficulty === 'easy' ? 'beginner' : 
                    session.difficulty === 'hard' ? 'advanced' : 'intermediate');
       setPhase('interview');
@@ -265,7 +274,7 @@ const InterviewSession = () => {
     }
   };
 
-  const beginSession = async ({ role, apiDifficulty, fromCoach }) => {
+  const beginSession = async ({ role, apiDifficulty, fromCoach, setup = null }) => {
     if (currentUser && (currentUser.sessionCredits ?? 0) <= 0) {
       setShowNoCredits(true);
       if (fromCoach) setPhase('setup');
@@ -273,7 +282,7 @@ const InterviewSession = () => {
     }
     setIsLoading(true);
     try {
-      const session = await interviewService.createSession(role, apiDifficulty);
+      const session = await interviewService.createSession(role, apiDifficulty, null, setup);
       sessionIdRef.current = session.id;
       setCurrentSession(session);
       setPhase('interview');
@@ -319,7 +328,16 @@ const InterviewSession = () => {
     }
     const apiDifficulty = difficulty === 'beginner' ? 'easy' :
                          difficulty === 'advanced' ? 'hard' : 'medium';
-    setPendingStart({ role: selectedRole, apiDifficulty, fromCoach: false });
+    setPendingStart({
+      role: selectedRole,
+      apiDifficulty,
+      fromCoach: false,
+      setup: {
+        experienceLevel: experienceLevel || undefined,
+        jobDescription: jobDescription.trim() || undefined,
+        resumeText: resumeText.trim() || undefined,
+      },
+    });
   };
 
   const confirmStart = () => {
@@ -552,7 +570,7 @@ const InterviewSession = () => {
             (data) => resolve(data),
             (error) => reject(error),
             currentAnswerKey,
-            answerMeta,
+            { ...answerMeta, sessionId: sessionIdRef.current },
           );
         });
       } catch (evalError) {
@@ -756,7 +774,7 @@ const InterviewSession = () => {
                 Start Your <span className="gradient-text">Interview</span>
               </h1>
               <p className="text-light-text/70 dark:text-dark-text/70 text-sm">
-                Choose your role and difficulty level to begin your practice session
+                Pick your role and experience. Add a job description or resume if you want questions about a specific job.
               </p>
             </div>
             
@@ -766,7 +784,26 @@ const InterviewSession = () => {
                 onRoleSelect={setSelectedRole}
                 selectedDifficulty={difficulty}
                 onDifficultySelect={setDifficulty}
+                betweenRoleAndDifficulty={
+                  <ExperiencePicker
+                    value={experienceLevel}
+                    onChange={(level) => {
+                      setExperienceLevel(level);
+                      // Suggest the matching difficulty; it can still be changed below.
+                      const suggested = EXPERIENCE_OPTIONS.find(o => o.id === level)?.difficulty;
+                      if (suggested) setDifficulty(suggested);
+                    }}
+                  />
+                }
               />
+              <div className="px-4 pb-6">
+                <TailorPanel
+                  jobDescription={jobDescription}
+                  onJobDescription={setJobDescription}
+                  resumeText={resumeText}
+                  onResumeText={setResumeText}
+                />
+              </div>
               
               <div className="sticky bottom-0 sm:static px-4 pb-4 pt-4 text-center border-t border-light-border dark:border-dark-border bg-white/95 dark:bg-dark-muted/95 backdrop-blur rounded-b-xl" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
                 <Button
@@ -988,6 +1025,18 @@ const InterviewSession = () => {
                     }`}></span>
                     {difficulty.charAt(0).toUpperCase() + difficulty.slice(1)}
                   </span>
+                  {experienceLevel && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate">{experienceLabel(experienceLevel)}</span>
+                    </>
+                  )}
+                  {(jobDescription.trim() || resumeText.trim()) && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="hidden sm:inline">Tailored</span>
+                    </>
+                  )}
                   <span aria-hidden="true">·</span>
                   <span>Q{questionCount}{sessionHasLimit ? ` of ${MAX_QUESTIONS}` : ''}</span>
                   {sessionTimerRunning && (
