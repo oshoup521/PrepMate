@@ -2,22 +2,53 @@
  * How a candidate is expected to answer a question: in prose, or by writing code.
  *
  * The interviewer model tags each streamed question with a final
- * `ANSWER_TYPE: code|text` line in its (hidden) answer key. When the tag is
- * missing, a keyword check on the question text decides instead.
+ * `ANSWER_TYPE: code|text` line in its (hidden) answer key. The tag is only a
+ * hint: the question's wording decides (see decideAnswerType).
  */
 export type AnswerType = 'text' | 'code';
 
 const ANSWER_TYPE_LINE = /^\s*ANSWER_TYPE:\s*(code|text)\s*$/im;
 
-// "write a function", "implement a method that...", "write a SQL query", "code a solution"
+// A clear request to write code: "write a function", "implement a method that...",
+// "write a SQL query", "can you code it up", "Implement LRU cache with O(1) get".
 const CODING_QUESTION_PATTERNS: RegExp[] = [
   /\b(write|implement|code|create|complete|fix|refactor|optimi[sz]e)\b[^.?!\n]{0,60}\b(function|method|class|program|algorithm|script|query|snippet|component|hook|endpoint|solution|code)\b/i,
-  /\bwrite\s+(some\s+|the\s+|a\s+)?(code|sql|pseudo-?code)\b/i,
+  /\bwrite\s+(some\s+|the\s+|a\s+|your\s+)?(code|sql|pseudo-?code)\b/i,
+  // An order or a request to implement or code something, at the start of a sentence
+  // or after "can/could you", "please", "now" or "go ahead and"
+  /(^|[.!?:]\s+|\b(can|could)\s+you\s+|\bplease\s+|\bnow\s+|\bgo ahead and\s+)(write|implement|code(\s+up)?)\b/i,
+  /\bshow\s+(me\s+)?(the|your)\s+code\b/i,
+];
+
+// Wording that asks the candidate to talk through something, not write it.
+const DISCUSSION_PATTERNS: RegExp[] = [
+  /\bhow\s+(would|do|did|will|can|should)\s+you\b/i,
+  /\b(explain|describe|discuss|compare|walk\s+me\s+through|talk\s+(me\s+)?through|tell\s+me)\b/i,
+  /\b(what|why|when)\s+(is|are|was|were|would|do|does|did|should)\b/i,
+  /\b(approach|strategy|trade-?offs?|pros\s+and\s+cons)\b/i,
 ];
 
 export function looksLikeCodingQuestion(question: string | undefined | null): boolean {
   if (!question) return false;
   return CODING_QUESTION_PATTERNS.some(p => p.test(question));
+}
+
+export function looksLikeDiscussionQuestion(question: string | undefined | null): boolean {
+  if (!question) return false;
+  return DISCUSSION_PATTERNS.some(p => p.test(question));
+}
+
+/**
+ * Decide whether to open the code editor. The question's own wording wins:
+ * a clear request to write code is code, and a "how would you approach..." or
+ * "explain..." question is text even when the model tagged it as code (it
+ * often does when a language is named). Unclear questions get the text box,
+ * which has a one-tap switch to the editor.
+ */
+export function decideAnswerType(question: string | undefined | null, modelTag?: AnswerType | null): AnswerType {
+  if (looksLikeCodingQuestion(question)) return 'code';
+  if (modelTag === 'code' && !looksLikeDiscussionQuestion(question)) return 'code';
+  return 'text';
 }
 
 /** Strip the ANSWER_TYPE tag from an answer key and decide the answer type. */
@@ -28,10 +59,8 @@ export function resolveAnswerType(
   const context = rawContext ?? '';
   const match = context.match(ANSWER_TYPE_LINE);
   const cleaned = context.replace(ANSWER_TYPE_LINE, '').trim();
-  if (match) {
-    return { context: cleaned, answerType: match[1].toLowerCase() as AnswerType };
-  }
-  return { context: cleaned, answerType: looksLikeCodingQuestion(question) ? 'code' : 'text' };
+  const modelTag = match ? (match[1].toLowerCase() as AnswerType) : null;
+  return { context: cleaned, answerType: decideAnswerType(question, modelTag) };
 }
 
 /** Normalise an answer type sent by the client. Anything unknown is plain text. */

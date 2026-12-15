@@ -54,13 +54,35 @@ export function parseFencedCode(text) {
   return { language: match[1] || '', code: match[2] };
 }
 
-// Same check the server uses when the AI doesn't tag the question.
+// Same checks the server uses (server/src/interview/answer-type.ts).
+// A clear request to write code.
 const CODING_QUESTION_PATTERNS = [
   /\b(write|implement|code|create|complete|fix|refactor|optimi[sz]e)\b[^.?!\n]{0,60}\b(function|method|class|program|algorithm|script|query|snippet|component|hook|endpoint|solution|code)\b/i,
-  /\bwrite\s+(some\s+|the\s+|a\s+)?(code|sql|pseudo-?code)\b/i,
+  /\bwrite\s+(some\s+|the\s+|a\s+|your\s+)?(code|sql|pseudo-?code)\b/i,
+  /(^|[.!?:]\s+|\b(can|could)\s+you\s+|\bplease\s+|\bnow\s+|\bgo ahead and\s+)(write|implement|code(\s+up)?)\b/i,
+  /\bshow\s+(me\s+)?(the|your)\s+code\b/i,
+];
+
+// Wording that asks the candidate to talk through something, not write it.
+const DISCUSSION_PATTERNS = [
+  /\bhow\s+(would|do|did|will|can|should)\s+you\b/i,
+  /\b(explain|describe|discuss|compare|walk\s+me\s+through|talk\s+(me\s+)?through|tell\s+me)\b/i,
+  /\b(what|why|when)\s+(is|are|was|were|would|do|does|did|should)\b/i,
+  /\b(approach|strategy|trade-?offs?|pros\s+and\s+cons)\b/i,
 ];
 
 export function looksLikeCodingQuestion(question) {
   if (!question) return false;
   return CODING_QUESTION_PATTERNS.some(p => p.test(question));
+}
+
+/**
+ * Whether to open the code editor. The question's wording decides; the AI's
+ * tag only counts when the question doesn't read as a talk-it-through one.
+ * Anything unclear gets the text box, which has an "Answer with code" switch.
+ */
+export function decideAnswerMode(question, taggedType) {
+  if (looksLikeCodingQuestion(question)) return 'code';
+  if (taggedType === 'code' && !DISCUSSION_PATTERNS.some(p => p.test(question || ''))) return 'code';
+  return 'text';
 }

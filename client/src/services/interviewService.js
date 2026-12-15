@@ -95,7 +95,7 @@ export const interviewService = {
     }
   },
 
-  generateQuestionStream: async (jobRole, difficulty = 'medium', context = null, lastAnswer = null, lastScore = null, questionNumber = null, onToken, onDone, onError) => {
+  generateQuestionStream: async (jobRole, difficulty = 'medium', context = null, lastAnswer = null, lastScore = null, questionNumber = null, onToken, onDone, onError, { sessionId = null } = {}) => {
     const token = localStorage.getItem('token');
     try {
       const response = await fetch(`${API_URL}/interview/generate-question/stream`, {
@@ -104,9 +104,16 @@ export const interviewService = {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ jobRole, difficulty, context, lastAnswer, lastScore, questionNumber }),
+        body: JSON.stringify({ jobRole, difficulty, context, lastAnswer, lastScore, questionNumber, ...(sessionId ? { sessionId } : {}) }),
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) {
+        // Keep the status and the server's code, so a 402 (free question limit
+        // or no credits) shows the packs instead of a made-up question.
+        const err = new Error(`HTTP ${response.status}`);
+        err.status = response.status;
+        try { err.code = (await response.json())?.code; } catch { /* not JSON */ }
+        throw err;
+      }
       await interviewService._readSSEStream(response, onToken, onDone, onError);
     } catch (error) {
       if (onError) onError(error);

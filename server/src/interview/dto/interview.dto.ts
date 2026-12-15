@@ -82,6 +82,12 @@ export class GenerateQuestionDto {
   @IsNumber({}, { message: 'Question number must be a number' })
   @Min(1, { message: 'Question number must be at least 1' })
   questionNumber?: number;
+
+  // The interview this question is for, so the server can enforce the free
+  // plan's question limit.
+  @IsOptional()
+  @IsUUID('4', { message: 'Session ID must be a valid UUID' })
+  sessionId?: string;
 }
 
 export class EvaluateAnswerDto {

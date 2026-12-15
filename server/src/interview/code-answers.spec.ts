@@ -20,8 +20,13 @@ describe('answer-type helpers', () => {
   });
 
   it('reads and strips the ANSWER_TYPE tag from the answer key', () => {
-    const result = resolveAnswerType('Explain closures.', 'Function plus lexical scope\nANSWER_TYPE: code');
+    const result = resolveAnswerType('Given a list of numbers, return the running maximum.', 'Function plus lexical scope\nANSWER_TYPE: code');
     expect(result).toEqual({ context: 'Function plus lexical scope', answerType: 'code' });
+  });
+
+  it('keeps an explain question as text even when the model tags it code', () => {
+    const result = resolveAnswerType('Explain closures.', 'Function plus lexical scope\nANSWER_TYPE: code');
+    expect(result).toEqual({ context: 'Function plus lexical scope', answerType: 'text' });
   });
 
   it('falls back to the keyword check when the tag is missing', () => {

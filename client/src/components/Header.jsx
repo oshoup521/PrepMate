@@ -46,11 +46,12 @@ const Header = () => {
     return location.pathname === path;
   };
 
-  const isPro = (currentUser?.totalSessionCredits ?? 0) > 3;
-  const planLabel = isPro ? 'Pro' : 'Pro Trial';
+  // Same rule as everywhere else: an account that never bought a pack is on the free plan.
+  const isPro = !!currentUser && !isFreeUser(currentUser);
+  const planLabel = isPro ? 'Pro' : 'Free plan';
   const planClasses = isPro
     ? 'bg-forest text-white'
-    : 'bg-amber-400/20 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300';
+    : 'bg-sand-200 text-olive-800 dark:bg-sand/15 dark:text-sand';
 
   const navItems = [
     { path: '/dashboard', label: 'Dashboard', icon: (

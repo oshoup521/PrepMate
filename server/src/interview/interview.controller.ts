@@ -14,6 +14,7 @@ import {
   HttpStatus,
   Logger,
   Res,
+  HttpException,
 } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
@@ -152,6 +153,7 @@ export class InterviewController {
   ) {
     try {
       this.logger.debug(`Generating question for role: ${generateQuestionDto.jobRole}`);
+      await this.interviewService.assertCanAskAnotherQuestion(generateQuestionDto.sessionId, req.user.id);
       return await this.interviewService.generateQuestion(
         generateQuestionDto.jobRole,
         generateQuestionDto.difficulty,
@@ -229,6 +231,18 @@ export class InterviewController {
     @Body() generateQuestionDto: GenerateQuestionDto,
     @Res() res: Response,
   ) {
+    // Checked before the stream starts so the page gets a real 402 and can
+    // show the packs instead of a question.
+    try {
+      await this.interviewService.assertCanAskAnotherQuestion(generateQuestionDto.sessionId, req.user.id);
+    } catch (error) {
+      if (error instanceof HttpException) {
+        res.status(error.getStatus()).json(error.getResponse());
+        return;
+      }
+      throw error;
+    }
+
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');

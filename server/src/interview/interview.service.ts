@@ -1,6 +1,6 @@
 import { Injectable, Logger, HttpException, HttpStatus } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { AnswerType, buildCodeReviewBlock, normalizeAnswerType, normalizeLanguage, resolveAnswerType } from './answer-type';
+import { AnswerType, buildCodeReviewBlock, decideAnswerType, normalizeAnswerType, normalizeLanguage, resolveAnswerType } from './answer-type';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -367,8 +367,8 @@ export class InterviewService {
     }
 
     const formatInstruction = streaming
-      ? `\n\nWrite plain text only — no JSON, no markdown, no bullet points.\n\nAfter the question, on a new line write exactly "---" and then write the ideal answer key points (for internal scoring use only).\n\nEnd the answer key with one final line: "ANSWER_TYPE: code" if the question asks the candidate to write code (a function, class, query or algorithm), otherwise "ANSWER_TYPE: text".`
-      : `\n\nRespond with valid JSON only: {"question": "...", "context": "...", "answerType": "text"}\nThe "context" field should contain ideal answer key points for internal scoring. Set "answerType" to "code" if the question asks the candidate to write code (a function, class, query or algorithm), otherwise "text".`;
+      ? `\n\nWrite plain text only — no JSON, no markdown, no bullet points.\n\nAfter the question, on a new line write exactly "---" and then write the ideal answer key points (for internal scoring use only).\n\nEnd the answer key with one final line: "ANSWER_TYPE: code" only if the question asks the candidate to write code (a function, class, query or algorithm), otherwise "ANSWER_TYPE: text". A question about how they would approach, design or explain something is text, even when it names a language.`
+      : `\n\nRespond with valid JSON only: {"question": "...", "context": "...", "answerType": "text"}\nThe "context" field should contain ideal answer key points for internal scoring. Set "answerType" to "code" only if the question asks the candidate to write code (a function, class, query or algorithm), otherwise "text". A question about how they would approach, design or explain something is "text", even when it names a language.`;
 
     return [
       { role: 'system', content: systemMsg },
@@ -440,7 +440,10 @@ export class InterviewService {
         const declared = questionData.answerType;
         const { context: keyText, answerType } = resolveAnswerType(questionData.question ?? '', questionData.context ?? '');
         questionData.context = keyText || 'No structured context available';
-        questionData.answerType = declared === 'code' || declared === 'text' ? declared : answerType;
+        // The model's own tag is only a hint; the question's wording decides.
+        questionData.answerType = declared === 'code' || declared === 'text'
+          ? decideAnswerType(questionData.question, declared)
+          : answerType;
       }
 
       return questionData;
@@ -1301,6 +1304,47 @@ export class InterviewService {
     return 'charged';
   }
 
+  /** Free accounts (never bought a pack) get up to this many questions per interview. */
+  static readonly FREE_QUESTIONS_PER_INTERVIEW = 10;
+  /** Accounts whose lifetime credits are at or below the free grant are on the free plan. */
+  static readonly FREE_PLAN_CREDITS = 3;
+
+  private isFreePlanUser(user: { totalSessionCredits?: number | null } | null | undefined): boolean {
+    return (user?.totalSessionCredits ?? InterviewService.FREE_PLAN_CREDITS) <= InterviewService.FREE_PLAN_CREDITS;
+  }
+
+  private freeQuestionLimitError(): HttpException {
+    return new HttpException(
+      {
+        statusCode: HttpStatus.PAYMENT_REQUIRED,
+        code: 'FREE_QUESTION_LIMIT',
+        message: `Free interviews have up to ${InterviewService.FREE_QUESTIONS_PER_INTERVIEW} questions. Buy a pack for unlimited questions.`,
+      },
+      HttpStatus.PAYMENT_REQUIRED,
+    );
+  }
+
+  /**
+   * Refuses another question once a free interview has its 10 answers, so the
+   * limit holds even if the page misses it (an old tab, a resumed session, a
+   * double click). Paid accounts and unknown sessions are let through.
+   */
+  async assertCanAskAnotherQuestion(sessionId: string | undefined, userId: string): Promise<void> {
+    if (!sessionId || !userId) return;
+    let session: InterviewSession | null = null;
+    try {
+      session = await this.interviewSessionRepository.findOne({ where: { id: sessionId, userId } });
+    } catch (error) {
+      this.logger.warn(`Could not check the question limit for session ${sessionId}: ${error.message}`);
+      return;
+    }
+    if (!session) return;
+    const answered = Array.isArray(session.answers) ? session.answers.length : 0;
+    if (answered < InterviewService.FREE_QUESTIONS_PER_INTERVIEW) return;
+    const user = await this.usersService.findById(userId);
+    if (this.isFreePlanUser(user)) throw this.freeQuestionLimitError();
+  }
+
   private noCreditsError(): HttpException {
     return new HttpException(
       { statusCode: HttpStatus.PAYMENT_REQUIRED, code: 'NO_CREDITS', message: 'You have used all your interview credits. Buy a pack to keep practising.' },
@@ -1324,6 +1368,13 @@ export class InterviewService {
       this.logger.debug(`Adding Q&A to session: ${sessionId}, user: ${userId}`);
 
       const session = await this.getSession(sessionId, userId);
+
+      // A free interview stops at its 10th answer, whatever the page sends.
+      const existingAnswers = Array.isArray(session.answers) ? session.answers.length : 0;
+      if (existingAnswers >= InterviewService.FREE_QUESTIONS_PER_INTERVIEW) {
+        const user = await this.usersService.findById(userId);
+        if (this.isFreePlanUser(user)) throw this.freeQuestionLimitError();
+      }
 
       // The first saved answer is what uses an interview credit, so a session
       // that is abandoned without pressing End still counts. With no credit

@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import RoleSelector from './RoleSelector';
 import ChatInterface from './ChatInterface';
 import AnswerText from './AnswerText';
-import { fenceCode, getLanguageLabel, looksLikeCodingQuestion } from '../utils/codeAnswer';
+import { fenceCode, getLanguageLabel, decideAnswerMode } from '../utils/codeAnswer';
 
 // The code editor is only loaded when a coding question comes up.
 const CodeAnswerEditor = lazy(() => import('./CodeAnswerEditor'));
@@ -123,6 +123,23 @@ const InterviewSession = () => {
   const chatContainerRef = useRef(null);
   const scrollAreaRef = useRef(null);
   const autoStartRef = useRef(false);
+  // The current interview's id, readable right after it's created (state lags a render).
+  const sessionIdRef = useRef(null);
+
+  // A 402 when asking for the next question: the free interview reached its
+  // limit, or there's no credit. Show the packs instead of a made-up question.
+  const handleQuestionBlocked = (error) => {
+    if (error?.status !== 402) return false;
+    setMessages(prev => prev.filter(m => !(m.sender === 'ai' && m.isStreaming)));
+    setCurrentQuestion('');
+    if (error.code === 'NO_CREDITS') {
+      setShowNoCredits(true);
+      refreshUser();
+    } else {
+      setShowUpgradeModal(true);
+    }
+    return true;
+  };
 
   // Scroll the scrollable chat area to the bottom
   const scrollToBottom = (delay = 80) => {
@@ -188,6 +205,7 @@ const InterviewSession = () => {
       }
       
       // Resume active session
+      sessionIdRef.current = session.id;
       setCurrentSession(session);
       setSelectedRole(session.role);
       setDifficulty(session.difficulty === 'easy' ? 'beginner' : 
@@ -256,6 +274,7 @@ const InterviewSession = () => {
     setIsLoading(true);
     try {
       const session = await interviewService.createSession(role, apiDifficulty);
+      sessionIdRef.current = session.id;
       setCurrentSession(session);
       setPhase('interview');
       // Show greeting before generating the first question — greeting is not scored
@@ -371,6 +390,7 @@ const InterviewSession = () => {
         },
         (error) => {
           console.error('Question stream error:', error);
+          if (handleQuestionBlocked(error)) return;
           const fallback = `Tell me about a challenging ${selectedRole} project you've worked on recently.`;
           setMessages(prev => {
             const lastIdx = prev.length - 1;
@@ -381,9 +401,11 @@ const InterviewSession = () => {
           });
           setCurrentQuestion(fallback); setCurrentAnswerKey(''); setCurrentAnswerType('');
         },
+        { sessionId: sessionIdRef.current },
       );
     } catch (error) {
       console.error('Failed to generate question:', error);
+      if (handleQuestionBlocked(error)) return;
       const questionNumber = messages.filter(m => m.sender === 'ai').length;
       const fallbackQuestion = `Question ${questionNumber}: Tell me about a challenging ${selectedRole || 'role'} project you've worked on recently.`;
       setMessages(prev => {
@@ -450,6 +472,7 @@ const InterviewSession = () => {
         },
         (error) => {
           console.error('Question stream error:', error);
+          if (handleQuestionBlocked(error)) return;
           showErrorToast('Failed to generate question. Please try again.');
           const fallback = `Tell me about a challenging ${role} project you've worked on recently.`;
           setMessages(prev => {
@@ -461,9 +484,11 @@ const InterviewSession = () => {
           });
           setCurrentQuestion(fallback); setCurrentAnswerKey(''); setCurrentAnswerType('');
         },
+        { sessionId: sessionIdRef.current },
       );
     } catch (error) {
       console.error('Failed to generate question:', error);
+      if (handleQuestionBlocked(error)) return;
       showErrorToast('Failed to generate question. Please try again.');
       const fallbackQuestion = `Tell me about a challenging ${role} project you've worked on recently.`;
       setMessages(prev => {
@@ -483,10 +508,7 @@ const InterviewSession = () => {
   // Show the code editor for coding questions; the candidate can still switch.
   useEffect(() => {
     if (!currentQuestion) return;
-    const isCoding = currentAnswerType
-      ? currentAnswerType === 'code'
-      : looksLikeCodingQuestion(currentQuestion);
-    setAnswerMode(isCoding ? 'code' : 'text');
+    setAnswerMode(decideAnswerMode(currentQuestion, currentAnswerType));
   }, [currentQuestion, currentAnswerType]);
 
   const handleCodeAnswer = (code, languageId) =>
@@ -570,7 +592,10 @@ const InterviewSession = () => {
       }
     } catch (error) {
       console.error('Failed to process answer:', error);
-      if (error?.response?.status === 402) {
+      if (error?.response?.status === 402 && error?.response?.data?.code === 'FREE_QUESTION_LIMIT') {
+        // The free interview already has its 10 answers: offer the packs.
+        setShowUpgradeModal(true);
+      } else if (error?.response?.status === 402) {
         // No credit left to pay for this interview: offer the packs.
         setShowNoCredits(true);
         refreshUser();
@@ -771,7 +796,8 @@ const InterviewSession = () => {
   }
 
   // Interview phase
-  const questionCount = messages.filter(m => m.sender === 'ai').length;
+  // Real questions only: the greeting is an AI message but not a question.
+  const questionCount = messages.filter(m => m.sender === 'ai' && !m.isGreeting).length;
   const answerCount = messages.filter(m => m.sender === 'user').length;
 
   return (
