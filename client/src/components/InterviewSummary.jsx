@@ -240,8 +240,8 @@ const InterviewSummary = ({ summary, onReset, questionTimings = [] }) => {
           {hasTimings && (
             <div className="card p-6 mb-8">
               <div className="flex items-center mb-4">
-                <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/20 rounded-full flex items-center justify-center mr-3">
-                  <svg className="w-5 h-5 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="w-10 h-10 bg-forest/10 dark:bg-sage/10 rounded-full flex items-center justify-center mr-3">
+                  <svg className="w-5 h-5 text-forest dark:text-sage" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 </div>
@@ -265,7 +265,7 @@ const InterviewSummary = ({ summary, onReset, questionTimings = [] }) => {
                           className={`h-2 rounded-full transition-all duration-500 ${
                             isSlower  ? 'bg-red-400 dark:bg-red-500' :
                             isFastest ? 'bg-green-500 dark:bg-green-400' :
-                            'bg-indigo-400 dark:bg-indigo-500'
+                            'bg-forest-400 dark:bg-sage-700'
                           }`}
                           style={{ width: `${pct}%` }}
                         />
@@ -413,8 +413,8 @@ const InterviewSummary = ({ summary, onReset, questionTimings = [] }) => {
           {summary.recommendations && (
             <div className="card p-6 mb-8">
               <div className="flex items-center mb-4">
-                <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/20 rounded-full flex items-center justify-center mr-3">
-                  <svg className="w-5 h-5 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="w-10 h-10 bg-sand-200 dark:bg-sand/10 rounded-full flex items-center justify-center mr-3">
+                  <svg className="w-5 h-5 text-olive-800 dark:text-sand" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3l1.09 3.26L16 7.27l-2.91 1.01L12 12l-1.09-3.26L8 7.27l2.91-1.01L12 3z" />
                   </svg>
                 </div>

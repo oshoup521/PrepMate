@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { FREE_INTERVIEWS, FREE_QUESTIONS_PER_INTERVIEW } from '../utils/plan';
 
 const DURATION_MS = 5000;
 
-const StartInterviewConfirmModal = ({ open, credits = 0, onConfirm, onCancel }) => {
+const StartInterviewConfirmModal = ({ open, credits = 0, isFreeUser = false, onConfirm, onCancel }) => {
   const [progress, setProgress] = useState(100);
   const onConfirmRef = useRef(onConfirm);
   onConfirmRef.current = onConfirm;
@@ -44,7 +45,12 @@ const StartInterviewConfirmModal = ({ open, credits = 0, onConfirm, onCancel }) 
             Ready to start your interview?
           </h2>
           <p className="text-sm text-light-text/60 dark:text-dark-text/60 mt-1">
-            You have {credits} interview{credits === 1 ? '' : 's'} left. One is used when you answer the first question.
+            {isFreeUser
+              ? `This is free interview ${Math.max(1, FREE_INTERVIEWS - credits + 1)} of ${FREE_INTERVIEWS}, with up to ${FREE_QUESTIONS_PER_INTERVIEW} questions.`
+              : `You have ${credits} interview${credits === 1 ? '' : 's'} left.`}
+          </p>
+          <p className="text-xs text-light-text/50 dark:text-dark-text/50 mt-1">
+            One interview is used when you answer the first question.
           </p>
         </div>
 

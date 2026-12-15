@@ -60,7 +60,7 @@ const ResetPassword = () => {
 
   if (!isValid) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen bg-gradient-to-br from-forest/5 via-olive/5 to-sage/10 dark:from-dark-bg dark:via-dark-muted dark:to-dark-bg flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
           <div className="text-center">
             <div className="mx-auto h-20 w-20 flex items-center justify-center rounded-full bg-red-100 mb-6">
@@ -69,16 +69,16 @@ const ResetPassword = () => {
               </svg>
             </div>
             
-            <h2 className="text-3xl font-extrabold text-gray-900">
+            <h2 className="text-3xl font-bold text-light-text dark:text-dark-text">
               Invalid Reset Link
             </h2>
             
-            <p className="mt-4 text-gray-600">
+            <p className="mt-4 text-light-text/70 dark:text-dark-text/70">
               This password reset link is invalid or has expired.
             </p>
           </div>
 
-          <div className="bg-white rounded-lg shadow-md p-8">
+          <div className="card card-elevated p-8">
             <div className="space-y-4">
               <div className="bg-red-50 border border-red-200 rounded-md p-4">
                 <p className="text-red-800 text-sm">
@@ -90,14 +90,14 @@ const ResetPassword = () => {
               <div className="flex flex-col space-y-3">
                 <Link
                   to="/forgot-password"
-                  className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-200"
+                  className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-forest hover:bg-forest-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-forest transition-all duration-200"
                 >
                   Request New Reset Link
                 </Link>
                 
                 <Link
                   to="/login"
-                  className="w-full flex justify-center py-3 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-200"
+                  className="w-full flex justify-center py-3 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-light-text dark:text-dark-text bg-white dark:bg-dark-muted hover:bg-light-bg dark:hover:bg-dark-bg dark:border-dark-border focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-forest transition-all duration-200"
                 >
                   Back to Sign In
                 </Link>

@@ -63,10 +63,10 @@ const EmailVerification = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-forest/5 via-olive/5 to-sage/10 dark:from-dark-bg dark:via-dark-muted dark:to-dark-bg flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
-          <div className="mx-auto h-20 w-20 flex items-center justify-center rounded-full bg-gradient-to-r from-blue-500 to-purple-600 mb-6">
+          <div className="mx-auto h-20 w-20 flex items-center justify-center rounded-full bg-gradient-to-br from-forest-700 to-forest mb-6">
             {status === 'verifying' && (
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
             )}
@@ -82,27 +82,27 @@ const EmailVerification = () => {
             )}
           </div>
           
-          <h2 className="text-3xl font-extrabold text-gray-900">
+          <h2 className="text-3xl font-bold text-light-text dark:text-dark-text">
             {status === 'verifying' && 'Verifying Email...'}
             {status === 'success' && 'Email Verified!'}
             {status === 'error' && 'Verification Failed'}
           </h2>
           
-          <p className="mt-4 text-gray-600">
+          <p className="mt-4 text-light-text/70 dark:text-dark-text/70">
             {message}
           </p>
         </div>
 
-        <div className="bg-white rounded-lg shadow-md p-8">
+        <div className="card card-elevated p-8">
           {status === 'success' && (
             <div className="space-y-4">
               <div className="text-center">
-                <p className="text-gray-600 mb-6">
+                <p className="text-light-text/70 dark:text-dark-text/70 mb-6">
                   Your email has been successfully verified! You can now access all features of PrepMate.
                 </p>
                 <Link
                   to="/login"
-                  className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-200"
+                  className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-forest hover:bg-forest-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-forest transition-all duration-200"
                 >
                   Sign In to Continue
                 </Link>
@@ -130,7 +130,7 @@ const EmailVerification = () => {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm"
+                    className="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-forest focus:border-forest focus:z-10 sm:text-sm"
                     placeholder="Enter your email address"
                   />
                 </div>
@@ -138,7 +138,7 @@ const EmailVerification = () => {
                 <button
                   type="submit"
                   disabled={isResending}
-                  className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+                  className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-forest hover:bg-forest-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-forest disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
                 >
                   {isResending ? (
                     <>
@@ -154,7 +154,7 @@ const EmailVerification = () => {
               <div className="text-center">
                 <Link
                   to="/login"
-                  className="text-blue-600 hover:text-blue-500 text-sm font-medium"
+                  className="text-forest hover:text-forest-700 dark:text-sage text-sm font-medium"
                 >
                   Back to Sign In
                 </Link>

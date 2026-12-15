@@ -4,6 +4,7 @@ import AuthContext from '../contexts/AuthContext';
 import ThemeToggle from './ThemeToggle';
 import Logo from './Logo';
 import { Button, IconButton } from './LoadingSpinner';
+import { creditsShortLabel, isFreeUser, FREE_PLAN_LINE } from '../utils/plan';
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -128,8 +129,8 @@ const Header = () => {
                       <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold leading-none tracking-wide uppercase ${planClasses}`}>
                         {planLabel}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-forest/10 dark:bg-forest/20 text-forest dark:text-sage leading-none tracking-wide">
-                        {currentUser.sessionCredits ?? 0} interview{(currentUser.sessionCredits ?? 0) === 1 ? '' : 's'} left
+                      <span title={isFreeUser(currentUser) ? FREE_PLAN_LINE : undefined} className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-forest/10 dark:bg-forest/20 text-forest dark:text-sage leading-none tracking-wide">
+                        {creditsShortLabel(currentUser)}
                       </span>
                     </div>
                     <p className="text-xs text-light-text/60 dark:text-dark-text/60">
@@ -276,7 +277,7 @@ const Header = () => {
                     onClick={(e) => { e.preventDefault(); closeMenu(); navigate('/upgrade'); }}
                     className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-forest/10 dark:bg-forest/20 text-forest dark:text-sage leading-none tracking-wide flex-shrink-0 hover:bg-forest/20 transition-colors"
                   >
-                    {currentUser.sessionCredits ?? 0} interview{(currentUser.sessionCredits ?? 0) === 1 ? '' : 's'} left
+                    {creditsShortLabel(currentUser)}
                   </button>
                 </div>
                 <p className="text-sm text-light-text/60 dark:text-dark-text/60 truncate">

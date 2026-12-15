@@ -25,7 +25,9 @@ const NoCreditsModal = ({ open, isFreeUser = true, onBuy, onClose }) => {
             {isFreeUser ? "You've used your 3 free interviews" : "You're out of interview credits"}
           </h2>
           <p className="text-sm text-light-text/60 dark:text-dark-text/60 mt-1">
-            Pick a pack to keep practising. Paid interviews have no question limit.
+            {isFreeUser
+              ? 'The free plan has 3 interviews with 10 questions each. Pick a pack to keep practising, with no question limit.'
+              : 'Pick a pack to keep practising. Paid interviews have no question limit.'}
           </p>
         </div>
         <div className="px-6 py-5 flex gap-3">

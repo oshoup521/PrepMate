@@ -4,6 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { showSuccessToast, showLoadingToast, dismissToast } from '../utils/errorHandler';
 import toast from 'react-hot-toast';
 import { Button } from './LoadingSpinner';
+import { FREE_PLAN_LINE } from '../utils/plan';
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -210,6 +211,12 @@ const Register = () => {
           <p className="text-light-text/60 dark:text-dark-text/60 text-sm">
             Join PrepMate and start practicing for your next interview
           </p>
+          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-forest/10 dark:bg-sage/10 px-3.5 py-1.5 text-xs font-semibold text-forest dark:text-sage">
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+            </svg>
+            Free plan: {FREE_PLAN_LINE}. No card needed.
+          </div>
         </div>
 
         {/* Register Card */}

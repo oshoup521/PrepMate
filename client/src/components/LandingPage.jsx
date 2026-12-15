@@ -125,7 +125,7 @@ const FAQS = [
   },
   {
     q: 'How does the free plan work?',
-    a: 'You get 3 complete interview sessions free — no credit card required. Each session has 10 questions with full AI feedback. Once you use them up, buy a session pack to keep going.',
+    a: 'You get 3 free interviews with up to 10 questions each, with full AI feedback on every answer. No card needed. After that, buy a pack to keep going, and paid interviews have no question limit.',
   },
   {
     q: 'How does the AI evaluate my answers?',
@@ -383,7 +383,7 @@ const LandingPage = () => {
 
               {/* Trust signals */}
               <div className="flex flex-wrap gap-5 text-white/60 text-sm">
-                {['3 free sessions', 'No credit card needed', 'Credits never expire'].map(t => (
+                {['3 free interviews · 10 questions each', 'No credit card needed', 'Credits never expire'].map(t => (
                   <div key={t} className="flex items-center gap-1.5">
                     <svg className="w-4 h-4 text-sage flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                       <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
@@ -631,7 +631,7 @@ const LandingPage = () => {
             <span className="text-sm font-bold text-forest dark:text-sage uppercase tracking-widest mb-3 block">Pricing</span>
             <h2 className="text-3xl sm:text-4xl font-extrabold mb-4 tracking-tight">Pay Per Session. No Subscriptions.</h2>
             <p className="text-light-text/60 dark:text-dark-text/55 max-w-xl mx-auto text-lg leading-relaxed">
-              Start with 3 free sessions. Buy more when you need them. Credits never expire.
+              Start with 3 free interviews of 10 questions each. Buy more when you need them. Credits never expire.
             </p>
             <div className="mt-5 flex justify-center">
               <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/15 dark:bg-amber-400/10 text-amber-700 dark:text-amber-300 text-xs font-semibold uppercase tracking-wider">
@@ -651,8 +651,9 @@ const LandingPage = () => {
               <p className="text-light-text/55 dark:text-dark-text/55 text-sm mb-3">Try before you buy</p>
               <div className="flex items-end justify-center gap-1 mb-4">
                 <span className="text-4xl font-black">₹0</span>
-                <span className="text-light-text/50 dark:text-dark-text/50 mb-1 text-sm">· 3 sessions</span>
+                <span className="text-light-text/50 dark:text-dark-text/50 mb-1 text-sm">· 3 interviews</span>
               </div>
+              <p className="text-sm text-light-text/70 dark:text-dark-text/70 mb-4">Up to 10 questions per interview, with full AI feedback on every answer.</p>
               <Link
                 to="/register"
                 className="block text-center py-3 px-6 rounded-xl border-2 border-forest dark:border-sage text-forest dark:text-sage font-bold hover:bg-forest hover:text-white dark:hover:bg-sage dark:hover:text-forest-900 transition-all duration-200"
@@ -702,13 +703,14 @@ const LandingPage = () => {
                       </span>
                     </div>
                     <p className={`text-xs mt-1 ${pack.badge === 'Most Popular' ? 'text-white/55' : 'text-light-text/40 dark:text-dark-text/40'}`}>
-                      {pack.sessions} sessions · ₹{pack.perSession}/session · Save {Math.round((1 - pack.price / pack.retail) * 100)}%
+                      {pack.sessions} interviews · ₹{pack.perSession} each · Save {Math.round((1 - pack.price / pack.retail) * 100)}%
                     </p>
                   </div>
 
                   <ul className="space-y-2.5 mb-6 flex-1 text-sm">
                     {[
-                      `${pack.sessions} interview sessions`,
+                      `${pack.sessions} full interviews`,
+                      'No question limit',
                       'All roles & difficulty levels',
                       'AI answer evaluation',
                       'Performance summaries',
@@ -734,7 +736,7 @@ const LandingPage = () => {
                         : 'bg-forest/10 dark:bg-forest/20 text-forest dark:text-sage hover:bg-forest hover:text-white'
                     }`}
                   >
-                    Get {pack.sessions} sessions · ₹{pack.price}
+                    Get {pack.sessions} interviews · ₹{pack.price}
                   </Link>
                 </div>
               ))}

@@ -31,28 +31,28 @@ const ForgotPassword = () => {
 
   if (isSubmitted) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen bg-gradient-to-br from-forest/5 via-olive/5 to-sage/10 dark:from-dark-bg dark:via-dark-muted dark:to-dark-bg flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
           <div className="text-center">
-            <div className="mx-auto h-20 w-20 flex items-center justify-center rounded-full bg-gradient-to-r from-blue-500 to-purple-600 mb-6">
+            <div className="mx-auto h-20 w-20 flex items-center justify-center rounded-full bg-gradient-to-br from-forest-700 to-forest mb-6">
               <svg className="h-8 w-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
               </svg>
             </div>
             
-            <h2 className="text-3xl font-extrabold text-gray-900">
+            <h2 className="text-3xl font-bold text-light-text dark:text-dark-text">
               Check Your Email
             </h2>
             
-            <p className="mt-4 text-gray-600">
+            <p className="mt-4 text-light-text/70 dark:text-dark-text/70">
               We've sent password reset instructions to <strong>{email}</strong>
             </p>
           </div>
 
-          <div className="bg-white rounded-lg shadow-md p-8">
+          <div className="card card-elevated p-8">
             <div className="space-y-4">
-              <div className="bg-blue-50 border border-blue-200 rounded-md p-4">
-                <p className="text-blue-800 text-sm">
+              <div className="bg-forest/5 dark:bg-sage/10 border border-forest/20 dark:border-sage/20 rounded-md p-4">
+                <p className="text-forest-800 dark:text-sage text-sm">
                   If you don't see the email in your inbox, please check your spam folder. 
                   The reset link will expire in 1 hour for security reasons.
                 </p>
@@ -61,14 +61,14 @@ const ForgotPassword = () => {
               <div className="flex flex-col space-y-3">
                 <button
                   onClick={() => setIsSubmitted(false)}
-                  className="w-full flex justify-center py-3 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-200"
+                  className="w-full flex justify-center py-3 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-light-text dark:text-dark-text bg-white dark:bg-dark-muted hover:bg-light-bg dark:hover:bg-dark-bg dark:border-dark-border focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-forest transition-all duration-200"
                 >
                   Try Different Email
                 </button>
                 
                 <Link
                   to="/login"
-                  className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-200"
+                  className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-forest hover:bg-forest-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-forest transition-all duration-200"
                 >
                   Back to Sign In
                 </Link>

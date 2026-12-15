@@ -5,6 +5,7 @@ import interviewService from '../services/interviewService';
 import { Button } from './LoadingSpinner';
 import { showSuccessToast, showErrorToast } from '../utils/errorHandler';
 import { useAuth } from '../contexts/AuthContext';
+import { FREE_INTERVIEWS, FREE_QUESTIONS_PER_INTERVIEW } from '../utils/plan';
 
 /* ─── Password eye toggle field ─── */
 const PasswordField = ({ id, label, value, onChange, error, placeholder }) => {
@@ -139,6 +140,7 @@ const Profile = () => {
   const rawTotal      = currentUser?.totalSessionCredits ?? credits;
   const totalCredits  = Math.max(rawTotal, credits);
   const usedCredits   = Math.max(totalCredits - credits, 0);
+  const isFree        = rawTotal <= FREE_INTERVIEWS;
 
   return (
     <div className="min-h-screen bg-light-bg dark:bg-dark-bg">
@@ -173,7 +175,7 @@ const Profile = () => {
                     ? 'bg-forest/10 dark:bg-forest/20 text-forest dark:text-sage'
                     : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700'
                 }`}>
-                  {credits} {credits === 1 ? 'session' : 'sessions'}
+                  {credits} {credits === 1 ? 'interview' : 'interviews'} left
                 </span>
               </div>
 
@@ -287,10 +289,10 @@ const Profile = () => {
               }`}>
                 <div>
                   <p className={`text-xs font-semibold uppercase tracking-widest mb-0.5 ${credits > 0 ? 'text-forest dark:text-sage' : 'text-amber-600 dark:text-amber-400'}`}>
-                    Session Credits
+                    {isFree ? 'Free plan' : 'Interview credits'}
                   </p>
                   <p className="font-bold text-light-text dark:text-dark-text">
-                    {credits > 0 ? `${credits} session${credits !== 1 ? 's' : ''} remaining` : 'No sessions left'}
+                    {credits > 0 ? `${credits} interview${credits !== 1 ? 's' : ''} left` : 'No interviews left'}
                   </p>
                 </div>
                 <span className={`px-3 py-1.5 rounded-xl text-sm font-bold flex-shrink-0 ${
@@ -306,7 +308,7 @@ const Profile = () => {
                 {/* Credit bar */}
                 <div>
                   <div className="flex justify-between text-xs text-light-text/40 dark:text-dark-text/40 mb-1.5">
-                    <span>{credits} of {totalCredits} remaining</span>
+                    <span>{credits} of {totalCredits} left</span>
                     <span>{usedCredits} used</span>
                   </div>
                   <div className="w-full h-2 rounded-full bg-light-border dark:bg-dark-border overflow-hidden">
@@ -315,6 +317,11 @@ const Profile = () => {
                       style={{ width: `${totalCredits > 0 ? Math.round((credits / totalCredits) * 100) : 0}%` }}
                     />
                   </div>
+                  <p className="text-xs text-light-text/60 dark:text-dark-text/60 mt-2">
+                    {isFree
+                      ? `Free plan: ${FREE_INTERVIEWS} interviews with up to ${FREE_QUESTIONS_PER_INTERVIEW} questions each. Paid interviews have no question limit.`
+                      : 'Paid interviews have no question limit. Credits never expire.'}
+                  </p>
                 </div>
 
                 {/* Pack info */}
@@ -326,7 +333,7 @@ const Profile = () => {
                   ].map(p => (
                     <div key={p.label} className="bg-light-bg dark:bg-dark-bg rounded-xl p-3">
                       <p className="text-xs text-light-text/40 dark:text-dark-text/40">{p.label}</p>
-                      <p className="font-bold text-light-text dark:text-dark-text text-sm mt-0.5">{p.sessions} sessions</p>
+                      <p className="font-bold text-light-text dark:text-dark-text text-sm mt-0.5">{p.sessions} interviews</p>
                       <p className="text-xs text-forest dark:text-sage font-semibold">{p.price}</p>
                     </div>
                   ))}
@@ -336,7 +343,7 @@ const Profile = () => {
                   onClick={() => navigate('/upgrade')}
                   className="w-full py-3.5 rounded-xl bg-forest text-white font-bold text-sm hover:bg-olive transition-all duration-200 shadow-md hover:shadow-lg active:scale-[0.98]"
                 >
-                  {credits > 0 ? 'Buy more sessions' : 'Buy sessions to continue'}
+                  {credits > 0 ? 'Buy more interviews' : 'Buy interviews to continue'}
                 </button>
                 <p className="text-center text-xs text-light-text/40 dark:text-dark-text/40 -mt-2">
                   Credits never expire · Secured by Razorpay

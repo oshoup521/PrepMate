@@ -12,6 +12,7 @@ import ConfettiEffect from './ConfettiEffect';
 import { LoadingCard, Button } from './LoadingSpinner';
 import StartInterviewConfirmModal from './StartInterviewConfirmModal';
 import NoCreditsModal from './NoCreditsModal';
+import AnswerReview from './AnswerReview';
 import interviewService from '../services/interviewService';
 import { showSuccessToast, showErrorToast } from '../utils/errorHandler';
 import toast from 'react-hot-toast';
@@ -718,6 +719,7 @@ const InterviewSession = () => {
         <StartInterviewConfirmModal
           open={!!pendingStart}
           credits={currentUser?.sessionCredits ?? 0}
+          isFreeUser={(currentUser?.totalSessionCredits ?? 3) <= 3}
           onConfirm={confirmStart}
           onCancel={cancelStart}
         />
@@ -939,13 +941,20 @@ const InterviewSession = () => {
           <div className="max-w-5xl mx-auto">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div className="flex items-center space-x-4">
-                <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg flex items-center justify-center shadow-md">
+                <div className="w-10 h-10 bg-gradient-to-br from-forest-700 to-forest rounded-lg flex items-center justify-center shadow-md">
                   <span className="text-white font-bold text-base">A</span>
                 </div>
                 <div>
-                  <h1 className="text-lg sm:text-xl font-bold text-light-text dark:text-dark-text">
-                    Interview with Alex
-                  </h1>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-lg sm:text-xl font-bold text-light-text dark:text-dark-text">
+                      Interview with Alex
+                    </h1>
+                    {sessionHasLimit && (
+                      <span className="hidden sm:inline-flex items-center rounded-full bg-sand-200 dark:bg-sand/15 px-2 py-0.5 text-[11px] font-semibold text-olive-800 dark:text-sand">
+                        Free plan
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center space-x-3 text-xs text-light-text/60 dark:text-dark-text/60">
                     <span className="flex items-center">
                       <span className={`inline-block w-2 h-2 rounded-full mr-2 ${
@@ -989,6 +998,20 @@ const InterviewSession = () => {
                 </Button>
               </div>
             </div>
+            {sessionHasLimit && (
+              <div className="mt-3">
+                <div className="flex items-center justify-between text-[11px] text-light-text/60 dark:text-dark-text/60 mb-1">
+                  <span>{Math.min(answerCount, MAX_QUESTIONS)} of {MAX_QUESTIONS} questions answered</span>
+                  <span>Free interviews have up to {MAX_QUESTIONS} questions</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-forest/10 dark:bg-sage/15 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-forest dark:bg-sage transition-all duration-500"
+                    style={{ width: `${Math.min(100, (answerCount / MAX_QUESTIONS) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1003,7 +1026,7 @@ const InterviewSession = () => {
             >
                 {messages.length === 0 && (
                   <div className="text-center py-16">
-                    <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
+                    <div className="w-16 h-16 bg-gradient-to-br from-forest-700 to-forest rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
                       <span className="text-white font-bold text-2xl">A</span>
                     </div>
                     <h3 className="text-lg font-semibold text-light-text dark:text-dark-text mb-2">
@@ -1032,7 +1055,8 @@ const InterviewSession = () => {
                     className={`w-full ${index > 0 ? 'mt-8' : ''}`}
                   >
                     {message.sender === 'user' ? (
-                      // User Answer - Right Side
+                      <>
+                      {/* Your answer, right side */}
                       <div className="flex justify-end">
                         <div className="flex items-start space-x-4 max-w-4xl flex-row-reverse space-x-reverse">
                           {/* User Avatar */}
@@ -1051,85 +1075,45 @@ const InterviewSession = () => {
                               />
                             </div>
                             
-                            {/* Evaluation Score */}
-                            <div className="mt-2 text-right">
-                              {message.isEvaluating ? (
-                                message.streamingFeedback ? (
-                                  <div className="mt-1 text-left max-w-sm ml-auto bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2">
-                                    <div className="flex items-center gap-1.5 mb-1 text-indigo-500 dark:text-indigo-400 text-xs font-medium">
-                                      <svg className="animate-spin h-3 w-3" fill="none" viewBox="0 0 24 24">
-                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                                      </svg>
-                                      Alex is reviewing your answer...
-                                    </div>
-                                    <p className="text-xs text-light-text/70 dark:text-dark-text/60 leading-relaxed">
-                                      {message.streamingFeedback}
-                                      <span className="inline-block w-0.5 h-3 bg-forest dark:bg-sage ml-0.5 align-middle animate-pulse" />
-                                    </p>
-                                  </div>
-                                ) : (
-                                  <div className="inline-flex items-center px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-900/20 text-xs">
-                                    <svg className="animate-spin -ml-1 mr-2 h-3 w-3 text-indigo-500" fill="none" viewBox="0 0 24 24">
-                                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                    </svg>
-                                    <span className="text-indigo-600 dark:text-indigo-400">Alex is reviewing...</span>
-                                  </div>
-                                )
-                              ) : message.evaluation ? (
-                                <div className="inline-flex items-center space-x-2 flex-wrap justify-end gap-y-1">
-                                  <div className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
-                                    typeof message.evaluation.score !== 'number' ? 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' :
-                                    message.evaluation.score >= 8 ? 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400' :
-                                    message.evaluation.score >= 6 ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400' :
-                                    message.evaluation.score >= 4 ? 'bg-orange-100 text-orange-800 dark:bg-orange-900/20 dark:text-orange-400' :
-                                    'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400'
-                                  }`}>
-                                    <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
-                                    </svg>
-                                    {typeof message.evaluation.score === 'number' ? `Score: ${message.evaluation.score}/10` : 'Not graded'}
-                                  </div>
-                                  {message.timeTaken !== undefined && (
-                                    <div className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 font-mono">
-                                      ⏱ {formatTime(message.timeTaken)}
-                                    </div>
-                                  )}
-                                  {message.evaluation.feedback && (
-                                    <div className="text-xs text-light-text/60 dark:text-dark-text/60 max-w-xs line-clamp-2">
-                                      {message.evaluation.feedback}
-                                    </div>
-                                  )}
-                                </div>
-                              ) : (
-                                <div className="flex items-center justify-end gap-2 text-xs text-light-text/40 dark:text-dark-text/40">
-                                  <span>You</span>
-                                  {message.timeTaken !== undefined && (
-                                    <span className="font-mono">⏱ {formatTime(message.timeTaken)}</span>
-                                  )}
-                                </div>
-                              )}
-                            </div>
+                            {!message.isEvaluating && !message.evaluation && (
+                              <div className="mt-2 flex items-center justify-end gap-2 text-xs text-light-text/40 dark:text-dark-text/40">
+                                <span>You</span>
+                                {message.timeTaken !== undefined && (
+                                  <span className="font-mono">{formatTime(message.timeTaken)}</span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
+                      {(message.isEvaluating || message.evaluation) && (
+                        <div className="mt-3 sm:pl-16">
+                          <AnswerReview
+                            evaluating={message.isEvaluating}
+                            streamingText={message.streamingFeedback}
+                            evaluation={message.evaluation}
+                            timeTaken={message.timeTaken}
+                            formatTime={formatTime}
+                          />
+                        </div>
+                      )}
+                      </>
                     ) : (
                       // AI Question - Left Side
                       <div className="flex justify-start">
                         <div className="flex items-start space-x-4 max-w-4xl">
                           {/* Alex Avatar */}
-                          <div className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-indigo-500 to-purple-600 shadow-md">
+                          <div className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-forest-700 to-forest shadow-md">
                             <span className="text-white font-bold text-lg">A</span>
                           </div>
 
                           {/* Alex Message */}
                           <div className="text-left">
                             <div className="flex items-center gap-2 mb-1 ml-1">
-                              <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400">Alex</span>
+                              <span className="text-xs font-medium text-forest-700 dark:text-sage">Alex</span>
                               {isActiveQuestion && timerRunning && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400">
-                                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-forest-50 dark:bg-sage/10 text-forest-700 dark:text-sage">
+                                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-forest animate-pulse" />
                                   {formatTime(elapsed)}
                                 </span>
                               )}
@@ -1158,17 +1142,17 @@ const InterviewSession = () => {
                 {isGeneratingQuestion && !messages.some(m => m.isStreaming) && (
                   <div className="flex justify-start mt-8">
                     <div className="flex items-start space-x-4 max-w-4xl">
-                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center flex-shrink-0 shadow-md">
+                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-forest-700 to-forest flex items-center justify-center flex-shrink-0 shadow-md">
                         <span className="text-white font-bold text-lg">A</span>
                       </div>
                       <div>
-                        <div className="text-xs font-medium text-indigo-600 dark:text-indigo-400 mb-1 ml-1">Alex</div>
+                        <div className="text-xs font-medium text-forest-700 dark:text-sage mb-1 ml-1">Alex</div>
                         <div className="bg-white dark:bg-dark-muted border border-gray-200 dark:border-gray-700 px-5 py-4 rounded-2xl shadow-md">
                           <div className="flex items-center space-x-2">
                             <div className="flex space-x-1">
-                              <div className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce"></div>
-                              <div className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '0.15s' }}></div>
-                              <div className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '0.3s' }}></div>
+                              <div className="w-2 h-2 bg-forest-400 rounded-full animate-bounce"></div>
+                              <div className="w-2 h-2 bg-forest-400 rounded-full animate-bounce" style={{ animationDelay: '0.15s' }}></div>
+                              <div className="w-2 h-2 bg-forest-400 rounded-full animate-bounce" style={{ animationDelay: '0.3s' }}></div>
                             </div>
                             <span className="text-sm text-light-text/60 dark:text-dark-text/60 italic">Alex is thinking...</span>
                           </div>

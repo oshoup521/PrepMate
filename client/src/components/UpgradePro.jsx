@@ -56,8 +56,16 @@ function calcCustomPaise(sessions) {
 
 const FAQ_ITEMS = [
   {
+    q: "What's in the free plan?",
+    a: 'Every new account gets 3 free interviews with up to 10 questions each. One interview is used when you answer its first question.',
+  },
+  {
+    q: 'Is there a question limit on paid interviews?',
+    a: 'No. Once you buy any pack, your interviews have no question limit. You end them when you are ready.',
+  },
+  {
     q: 'Do credits expire?',
-    a: 'No. Your session credits never expire — use them at your own pace.',
+    a: 'No. Your interview credits never expire, so use them at your own pace.',
   },
   {
     q: 'What payment methods are accepted?',
@@ -171,7 +179,7 @@ const UpgradePro = () => {
         amount,
         currency,
         name: 'PrepMate',
-        description: `${label} — ${sessions} interview session${sessions === 1 ? '' : 's'}`,
+        description: `${label}: ${sessions} interview${sessions === 1 ? '' : 's'}`,
         order_id: orderId,
         handler: async (response) => {
           try {
@@ -182,7 +190,7 @@ const UpgradePro = () => {
               ...payload,
             });
             await refreshUser();
-            toast.success(`${res.data.sessionsAdded} sessions added to your account!`);
+            toast.success(`${res.data.sessionsAdded} interviews added to your account!`);
             navigate('/dashboard');
           } catch {
             toast.error('Payment verification failed. Contact support if amount was deducted.');
@@ -240,20 +248,20 @@ const UpgradePro = () => {
 
       <div className="pt-14 pb-10 px-4 text-center">
         <span className="inline-block mb-4 px-3 py-1 rounded-full bg-forest/10 dark:bg-forest/20 text-forest dark:text-sage text-xs font-bold uppercase tracking-widest">
-          Session Packs
+          Interview packs
         </span>
         <h1 className="text-3xl sm:text-4xl font-bold text-light-text dark:text-dark-text mb-3 leading-tight">
-          Buy sessions,{' '}
+          Buy interviews,{' '}
           <span className="gradient-text">no subscriptions</span>
         </h1>
         <p className="text-light-text/60 dark:text-dark-text/60 max-w-sm mx-auto text-base">
-          Pay only for what you need. Credits never expire.
+          Pay only for what you need. Credits never expire, and paid interviews have no question limit.
         </p>
 
         {credits > 0 && (
           <div className="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-full bg-forest/10 dark:bg-forest/20 text-forest dark:text-sage text-sm font-semibold">
             <CheckIcon className="w-4 h-4" />
-            {credits} session{credits !== 1 ? 's' : ''} remaining
+            {credits} interview{credits !== 1 ? 's' : ''} left
           </div>
         )}
       </div>
@@ -301,7 +309,7 @@ const UpgradePro = () => {
                     </span>
                   </div>
                   <p className="text-sm text-light-text/50 dark:text-dark-text/50 mt-1">
-                    {pack.sessions} sessions · ₹{pack.perSession}/session
+                    {pack.sessions} interviews · ₹{pack.perSession} each
                   </p>
                   <p className="text-xs text-forest dark:text-sage font-semibold mt-0.5">
                     Save {Math.round((1 - pack.price / (pack.sessions * RETAIL_PER_SESSION)) * 100)}% · {pack.desc}
@@ -310,7 +318,8 @@ const UpgradePro = () => {
 
                 <ul className="space-y-2 mb-6 flex-1">
                   {[
-                    `${pack.sessions} interview sessions`,
+                    `${pack.sessions} full interviews`,
+                    'No question limit per interview',
                     'All job roles & difficulty levels',
                     'AI answer evaluation',
                     'Performance summaries',
@@ -336,7 +345,7 @@ const UpgradePro = () => {
                   {isLoading ? (
                     <><SpinnerIcon /> Opening payment…</>
                   ) : (
-                    `Get ${pack.sessions} sessions · ₹${pack.price}`
+                    `Get ${pack.sessions} interviews · ₹${pack.price}`
                   )}
                 </button>
               </div>
@@ -352,7 +361,7 @@ const UpgradePro = () => {
                 Choose your own amount
               </p>
               <h3 className="text-lg font-semibold text-light-text dark:text-dark-text">
-                Custom session bundle
+                Custom interview bundle
               </h3>
               <p className="text-sm text-light-text/60 dark:text-dark-text/60 mt-0.5">
                 Pick any number from {CUSTOM_MIN} to {CUSTOM_MAX}. Price scales with quantity.
@@ -363,7 +372,7 @@ const UpgradePro = () => {
           <div className="grid sm:grid-cols-2 gap-5 items-center">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-light-text/50 dark:text-dark-text/50 mb-2">
-                Number of sessions
+                Number of interviews
               </label>
               <div className="flex items-center gap-2">
                 <button
@@ -371,7 +380,7 @@ const UpgradePro = () => {
                   onClick={() => handleCustomChange((customPreview.n - 1).toString())}
                   disabled={anyLoading || customPreview.n <= CUSTOM_MIN}
                   className="w-10 h-11 rounded-lg bg-forest/10 dark:bg-forest/20 text-forest dark:text-sage font-bold text-lg hover:bg-forest/20 dark:hover:bg-forest/30 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  aria-label="Decrease sessions"
+                  aria-label="Fewer interviews"
                 >
                   −
                 </button>
@@ -390,7 +399,7 @@ const UpgradePro = () => {
                   onClick={() => handleCustomChange((customPreview.n + 1).toString())}
                   disabled={anyLoading || customPreview.n >= CUSTOM_MAX}
                   className="w-10 h-11 rounded-lg bg-forest/10 dark:bg-forest/20 text-forest dark:text-sage font-bold text-lg hover:bg-forest/20 dark:hover:bg-forest/30 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  aria-label="Increase sessions"
+                  aria-label="More interviews"
                 >
                   +
                 </button>
@@ -403,7 +412,7 @@ const UpgradePro = () => {
                 onChange={(e) => handleCustomChange(e.target.value)}
                 disabled={anyLoading}
                 className="w-full mt-4 accent-forest"
-                aria-label="Sessions slider"
+                aria-label="Number of interviews"
               />
             </div>
 
@@ -417,7 +426,7 @@ const UpgradePro = () => {
                 </span>
               </div>
               <p className="text-sm text-light-text/60 dark:text-dark-text/60">
-                {customPreview.n} session{customPreview.n === 1 ? '' : 's'} · ₹{customPreview.perSession.toFixed(2)}/session
+                {customPreview.n} interview{customPreview.n === 1 ? '' : 's'} · ₹{customPreview.perSession.toFixed(2)} each
               </p>
               {packHint && (
                 <p className="text-xs text-forest dark:text-sage font-medium mt-2">
@@ -437,7 +446,7 @@ const UpgradePro = () => {
             {isCustomLoading ? (
               <><SpinnerIcon /> Opening payment…</>
             ) : (
-              `Get ${customPreview.n} session${customPreview.n === 1 ? '' : 's'} · ₹${customPreview.price.toFixed(customPreview.price % 1 === 0 ? 0 : 2)}`
+              `Get ${customPreview.n} interview${customPreview.n === 1 ? '' : 's'} · ₹${customPreview.price.toFixed(customPreview.price % 1 === 0 ? 0 : 2)}`
             )}
           </button>
         </div>
@@ -465,13 +474,13 @@ const UpgradePro = () => {
 
         <div className="bg-gradient-to-r from-forest to-forest-700 rounded-2xl p-7 text-center text-white">
           <p className="font-bold text-lg mb-1">Start practicing smarter</p>
-          <p className="text-white/70 text-sm mb-5">No subscription. No commitment. Just sessions when you need them.</p>
+          <p className="text-white/70 text-sm mb-5">No subscription. No commitment. Just interviews when you need them.</p>
           <button
             onClick={() => handlePurchase({ pack: 'popular' })}
             disabled={anyLoading}
             className="inline-flex items-center gap-2 px-8 py-3 rounded-xl bg-white text-forest font-bold text-sm hover:bg-white/90 transition-colors active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed shadow-lg"
           >
-            {loadingKey === 'popular' ? <><SpinnerIcon /> Opening payment…</> : `Get ${PACKS.popular.sessions} sessions · ₹${PACKS.popular.price}`}
+            {loadingKey === 'popular' ? <><SpinnerIcon /> Opening payment…</> : `Get ${PACKS.popular.sessions} interviews · ₹${PACKS.popular.price}`}
           </button>
           <p className="text-white/40 text-xs mt-3 flex items-center justify-center gap-1.5">
             <ShieldIcon />

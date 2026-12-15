@@ -120,6 +120,7 @@ const MockInterviewCoaches = () => {
       <StartInterviewConfirmModal
         open={!!pendingCoach}
         credits={currentUser?.sessionCredits ?? 0}
+        isFreeUser={(currentUser?.totalSessionCredits ?? 3) <= 3}
         onConfirm={handleConfirmStart}
         onCancel={handleCancelStart}
       />

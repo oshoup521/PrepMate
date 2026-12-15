@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import interviewService from '../services/interviewService';
 import { LoadingPage, LoadingCard, Button } from './LoadingSpinner';
 import { showErrorToast } from '../utils/errorHandler';
+import PlanCard from './PlanCard';
 
 const Dashboard = () => {
   const [sessions, setSessions] = useState([]);
@@ -165,7 +166,7 @@ const Dashboard = () => {
               Welcome back, <span className="gradient-text">{currentUser?.name || 'User'}!</span>
             </h1>
             <p className="text-light-text/70 dark:text-dark-text/70 text-sm sm:text-base">
-              Track your interview preparation progress and continue your learning journey.
+              Here is where your interview practice stands.
             </p>
           </div>
           <div className="flex-shrink-0">
@@ -186,6 +187,8 @@ const Dashboard = () => {
         </div>
       </div>
 
+
+      <PlanCard user={currentUser} />
 
       {/* Stats Overview */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-8 sm:mb-12">
