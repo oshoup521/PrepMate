@@ -1,4 +1,5 @@
 import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { PaymentRecord } from './payment/payment-record.entity';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -67,14 +68,14 @@ function parseDbUrl(rawUrl: string) {
         ? {
             type: 'postgres' as const,
             ...parseDbUrl(process.env.DATABASE_URL),
-            entities: [User, InterviewSession, ErrorLog],
+            entities: [User, InterviewSession, ErrorLog, PaymentRecord],
             synchronize: true,
             ssl: { rejectUnauthorized: false },
           }
         : {
             type: 'sqlite' as const,
             database: 'prepmate.sqlite',
-            entities: [User, InterviewSession, ErrorLog],
+            entities: [User, InterviewSession, ErrorLog, PaymentRecord],
             synchronize: true,
           },
     ),

@@ -33,7 +33,11 @@ export const handleApiError = (error) => {
         toast.error('Authentication failed. Please login again.');
         // Redirect to login or clear auth
         localStorage.removeItem('token');
+        localStorage.removeItem('user');
         window.location.href = '/login';
+        break;
+      case 402:
+        // Out of interview credits: the screen shows the payment popup instead of a toast.
         break;
       case 403:
         toast.error('Access denied. You don\'t have permission for this action.');

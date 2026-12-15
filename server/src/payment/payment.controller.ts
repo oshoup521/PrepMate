@@ -15,8 +15,8 @@ export class PaymentController {
   @ApiResponse({ status: 201, description: 'Order created' })
   @Post('create-order')
   @HttpCode(HttpStatus.CREATED)
-  createOrder(@Body() dto: CreateOrderDto) {
-    return this.paymentService.createOrder({ pack: dto.pack, sessions: dto.sessions });
+  createOrder(@Request() req, @Body() dto: CreateOrderDto) {
+    return this.paymentService.createOrder(req.user.id, { pack: dto.pack, sessions: dto.sessions });
   }
 
   @ApiOperation({ summary: 'Verify payment and add session credits' })

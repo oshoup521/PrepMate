@@ -58,7 +58,7 @@ export const AuthProvider = ({ children }) => {
         const status = error?.response?.status;
         // User deleted / token revoked / unauthorized — force logout.
         // Network errors (no response) leave the cached session intact.
-        if (status === 401 || status === 403 || status === 404) {
+        if (status === 401 || status === 404) {
           logout();
         }
       })
@@ -133,7 +133,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('user', JSON.stringify(updatedUser));
       setCurrentUser(updatedUser);
     } catch (error) {
-      // 401/403 is handled by the global response interceptor (logs out).
+      // 401 is handled by the global response interceptor (logs out).
       // For network errors, keep the cached session — stale user data is acceptable.
     }
   };
@@ -156,7 +156,9 @@ export const AuthProvider = ({ children }) => {
         const url = error?.config?.url || '';
         // Auth endpoints (login/register/password) naturally return 401/403 on bad creds — don't log out.
         const isAuthEndpoint = url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/forgot-password') || url.includes('/auth/reset-password');
-        if ((status === 401 || status === 403) && !isAuthEndpoint && localStorage.getItem('token')) {
+        // Only 401 means the sign-in is no longer valid. A 403 (e.g. an admin-only page)
+        // or a 402 (no credits left) must not sign the person out.
+        if (status === 401 && !isAuthEndpoint && localStorage.getItem('token')) {
           logout();
           if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
             window.location.assign('/login');

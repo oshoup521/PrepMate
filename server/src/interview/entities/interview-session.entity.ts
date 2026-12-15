@@ -33,6 +33,12 @@ export class InterviewSession {
   @Column({ default: false })
   completed: boolean; // Keep for backward compatibility
 
+  // True once this session has used one of the user's interview credits.
+  // A credit is used when the first answer is saved, so an abandoned
+  // session still counts and a session is never charged twice.
+  @Column({ default: false })
+  creditCharged: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 

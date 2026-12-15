@@ -17,7 +17,7 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { ClientIpThrottlerGuard } from '../common/guards/client-ip-throttler.guard';
 import { InterviewService } from './interview.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { 
@@ -32,7 +32,7 @@ import {
 @ApiTags('interview')
 @ApiBearerAuth()
 @Controller('interview')
-@UseGuards(ThrottlerGuard)
+@UseGuards(ClientIpThrottlerGuard)
 export class InterviewController {
   private readonly logger = new Logger(InterviewController.name);
 

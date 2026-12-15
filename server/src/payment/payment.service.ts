@@ -1,4 +1,7 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { PaymentRecord } from './payment-record.entity';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import Razorpay = require('razorpay');
@@ -90,6 +93,8 @@ export class PaymentService {
   constructor(
     private configService: ConfigService,
     private usersService: UsersService,
+    @InjectRepository(PaymentRecord)
+    private paymentRecords: Repository<PaymentRecord>,
   ) {
     this.razorpay = new Razorpay({
       key_id: this.configService.get<string>('RAZORPAY_KEY_ID'),
@@ -97,13 +102,15 @@ export class PaymentService {
     });
   }
 
-  async createOrder(input: OrderInput) {
+  async createOrder(userId: string, input: OrderInput) {
     const resolved = resolveOrderInput(input);
     const receiptTag = resolved.kind === 'pack' ? resolved.packKey : `custom${resolved.sessions}`;
     const order = await this.razorpay.orders.create({
       amount: resolved.amountPaise,
       currency: 'INR',
       receipt: `prepmate_${receiptTag}_${Date.now()}`,
+      // Read back at verify time, so the credits match what was actually paid for.
+      notes: { userId, sessions: String(resolved.sessions) },
     });
     return {
       orderId: order.id,
@@ -128,14 +135,55 @@ export class PaymentService {
       .update(body)
       .digest('hex');
 
-    if (expected !== razorpay_signature) {
+    const given = Buffer.from(String(razorpay_signature));
+    const wanted = Buffer.from(expected);
+    if (given.length !== wanted.length || !crypto.timingSafeEqual(given, wanted)) {
       this.logger.warn(`Invalid Razorpay signature for user ${userId}`);
       throw new BadRequestException('Payment verification failed: invalid signature');
     }
 
-    const { sessions, kind } = resolveOrderInput(input);
-    await this.usersService.addSessionCredits(userId, sessions, razorpay_payment_id, razorpay_order_id);
-    this.logger.log(`User ${userId} purchased ${kind} (+${sessions} sessions)`);
+    // The signature only proves the payment belongs to this order. The number
+    // of sessions comes from the order itself, never from the request, so a
+    // cheap order can't be redeemed as a bigger pack.
+    const order: any = await this.razorpay.orders.fetch(razorpay_order_id);
+    const noteUser = order?.notes?.userId;
+    if (noteUser && noteUser !== userId) {
+      this.logger.warn(`Order ${razorpay_order_id} belongs to another user; verify by ${userId} refused`);
+      throw new BadRequestException('Payment verification failed: order does not belong to this account');
+    }
+    const resolved = resolveOrderInput(input);
+    const noteSessions = Number(order?.notes?.sessions);
+    const sessions = Number.isInteger(noteSessions) && noteSessions > 0 ? noteSessions : resolved.sessions;
+    if (Number(order?.amount) !== resolved.amountPaise || sessions !== resolved.sessions) {
+      this.logger.warn(`Order ${razorpay_order_id} amount/sessions mismatch for user ${userId}`);
+      throw new BadRequestException('Payment verification failed: order does not match the pack');
+    }
+
+    // One order is credited once, even if verify is called again.
+    const existing = await this.paymentRecords.findOne({ where: { razorpayOrderId: razorpay_order_id } });
+    if (existing) {
+      return { success: true, sessionsAdded: existing.sessions, alreadyCredited: true };
+    }
+    try {
+      await this.paymentRecords.insert({
+        razorpayOrderId: razorpay_order_id,
+        razorpayPaymentId: razorpay_payment_id,
+        userId,
+        sessions,
+        amountPaise: resolved.amountPaise,
+      });
+    } catch {
+      // A parallel verify of the same order got here first.
+      return { success: true, sessionsAdded: sessions, alreadyCredited: true };
+    }
+
+    try {
+      await this.usersService.addSessionCredits(userId, sessions, razorpay_payment_id, razorpay_order_id);
+    } catch (error) {
+      await this.paymentRecords.delete({ razorpayOrderId: razorpay_order_id });
+      throw error;
+    }
+    this.logger.log(`User ${userId} purchased ${resolved.kind} (+${sessions} sessions)`);
     return { success: true, sessionsAdded: sessions };
   }
 }

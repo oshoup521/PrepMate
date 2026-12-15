@@ -1,3 +1,4 @@
+import { clientIpFrom } from '../guards/client-ip-throttler.guard';
 import {
   Injectable,
   NestInterceptor,
@@ -24,7 +25,7 @@ export class LoggingInterceptor implements NestInterceptor {
       body: this.sanitizeBody(body),
       query,
       params,
-      ip: request.ip,
+      ip: clientIpFrom(request),
       userAgent: request.headers?.['user-agent'],
       userId: request.user?.id,
     });
@@ -53,7 +54,7 @@ export class LoggingInterceptor implements NestInterceptor {
             statusCode: httpResponse.statusCode || 500,
             responseTime,
             errorMessage: error.message,
-            ip: request.ip,
+            ip: clientIpFrom(request),
             userId: request.user?.id,
           });
         },

@@ -129,7 +129,7 @@ const Header = () => {
                         {planLabel}
                       </span>
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-forest/10 dark:bg-forest/20 text-forest dark:text-sage leading-none tracking-wide">
-                        {currentUser.sessionCredits ?? 0} left
+                        {currentUser.sessionCredits ?? 0} interview{(currentUser.sessionCredits ?? 0) === 1 ? '' : 's'} left
                       </span>
                     </div>
                     <p className="text-xs text-light-text/60 dark:text-dark-text/60">
@@ -276,7 +276,7 @@ const Header = () => {
                     onClick={(e) => { e.preventDefault(); closeMenu(); navigate('/upgrade'); }}
                     className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-forest/10 dark:bg-forest/20 text-forest dark:text-sage leading-none tracking-wide flex-shrink-0 hover:bg-forest/20 transition-colors"
                   >
-                    {currentUser.sessionCredits ?? 0} sessions
+                    {currentUser.sessionCredits ?? 0} interview{(currentUser.sessionCredits ?? 0) === 1 ? '' : 's'} left
                   </button>
                 </div>
                 <p className="text-sm text-light-text/60 dark:text-dark-text/60 truncate">

@@ -1,4 +1,4 @@
-import { Injectable, Logger, ForbiddenException } from '@nestjs/common';
+import { Injectable, Logger, HttpException, HttpStatus } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { AnswerType, buildCodeReviewBlock, normalizeAnswerType, normalizeLanguage, resolveAnswerType } from './answer-type';
 import { ConfigService } from '@nestjs/config';
@@ -695,10 +695,12 @@ export class InterviewService {
         throw new Error('Description must be less than 500 characters');
       }
 
-      // Credit gating: check credits before allowing session start (deduction happens at session end)
+      // Credit gating: a credit is needed to start. It is used when the first answer is saved.
       const user = await this.usersService.findById(userId);
       if (!user || user.sessionCredits <= 0) {
-        throw new ForbiddenException('No session credits remaining. Purchase a pack to continue.');
+        // 402, not 403: the client logs people out on 401 only, and treats
+        // 402 as "show the payment popup".
+        throw this.noCreditsError();
       }
 
       this.logger.debug(`Creating session for user: ${userId}, role: ${jobRole}, difficulty: ${difficulty}`);      const session = this.interviewSessionRepository.create({
@@ -725,7 +727,7 @@ export class InterviewService {
       return savedSession;
     } catch (error) {
       this.logger.error('Error creating session:', error);
-      // Re-throw NestJS HTTP exceptions (e.g. ForbiddenException) directly
+      // Re-throw NestJS HTTP exceptions (e.g. the 402 above) directly
       if (error?.status && error?.response) {
         throw error;
       }
@@ -1245,8 +1247,12 @@ export class InterviewService {
         updatedAt: new Date()
       });
 
-      // Deduct session credit now that the interview is completed
-      await this.usersService.deductSessionCredit(userId);
+      // Sessions answered before credits were charged per answer (or where the
+      // charge failed) are charged here; chargeSessionCredit never charges twice.
+      // A session that was already completed paid when it was completed.
+      if (hasInterviewData && !session.completed) {
+        await this.chargeSessionCredit(sessionId, userId);
+      }
 
       // Clear relevant caches
       await this.cacheService.del(`user_sessions:${userId}`);
@@ -1262,6 +1268,44 @@ export class InterviewService {
       this.logger.error('Error ending interview session:', error);
       throw new Error(`Failed to end interview session: ${error.message}`);
     }
+  }
+
+  /**
+   * Uses one interview credit for this session, once.
+   * - 'charged': a credit was used just now.
+   * - 'already': this session had already used its credit.
+   * - 'no_credits': the balance is 0, so nothing was used and the flag is left off.
+   * The flag flip is a conditional UPDATE, so two requests at once can't both
+   * charge, and the balance decrement is conditional too, so it never goes negative.
+   */
+  async chargeSessionCredit(
+    sessionId: string,
+    userId: string,
+  ): Promise<'charged' | 'already' | 'no_credits'> {
+    const flipped = await this.interviewSessionRepository
+      .createQueryBuilder()
+      .update()
+      .set({ creditCharged: true })
+      .where('id = :id', { id: sessionId })
+      .andWhere('"userId" = :userId', { userId })
+      .andWhere('"creditCharged" = :charged', { charged: false })
+      .execute();
+    if ((flipped.affected ?? 0) === 0) return 'already';
+
+    const used = await this.usersService.deductSessionCredit(userId);
+    if (!used) {
+      await this.interviewSessionRepository.update({ id: sessionId, userId }, { creditCharged: false });
+      return 'no_credits';
+    }
+    this.logger.log(`Session ${sessionId}: used one interview credit`);
+    return 'charged';
+  }
+
+  private noCreditsError(): HttpException {
+    return new HttpException(
+      { statusCode: HttpStatus.PAYMENT_REQUIRED, code: 'NO_CREDITS', message: 'You have used all your interview credits. Buy a pack to keep practising.' },
+      HttpStatus.PAYMENT_REQUIRED,
+    );
   }
 
   async addQuestionAnswer(sessionId: string, userId: string, question: string, answer: string, evaluation?: any): Promise<InterviewSession> {
@@ -1280,6 +1324,14 @@ export class InterviewService {
       this.logger.debug(`Adding Q&A to session: ${sessionId}, user: ${userId}`);
 
       const session = await this.getSession(sessionId, userId);
+
+      // The first saved answer is what uses an interview credit, so a session
+      // that is abandoned without pressing End still counts. With no credit
+      // left, the answer is not saved and the client shows the payment popup.
+      if (!session.completed) {
+        const charge = await this.chargeSessionCredit(sessionId, userId);
+        if (charge === 'no_credits') throw this.noCreditsError();
+      }
       
       // Ensure questions, answers, and evaluations are arrays
       const questions = Array.isArray(session.questions) ? [...session.questions] : [];
@@ -1318,6 +1370,7 @@ export class InterviewService {
       return updatedSession;
       
     } catch (error) {
+      if (error instanceof HttpException) throw error;
       this.logger.error('Error adding question-answer pair:', error);
       throw new Error(`Failed to add question-answer pair: ${error.message}`);
     }

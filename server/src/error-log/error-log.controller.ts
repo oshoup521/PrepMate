@@ -1,3 +1,4 @@
+import { AdminGuard } from '../common/guards/admin.guard';
 import {
   Controller,
   Get,
@@ -17,7 +18,8 @@ import { ErrorLogService } from './error-log.service';
 
 @ApiTags('error-logs')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+// Error logs hold other users' ids and server stack traces, so admins only.
+@UseGuards(JwtAuthGuard, AdminGuard)
 @Controller('error-logs')
 export class ErrorLogController {
   constructor(private readonly errorLogService: ErrorLogService) {}

@@ -44,7 +44,7 @@ const StartInterviewConfirmModal = ({ open, credits = 0, onConfirm, onCancel }) 
             Ready to start your interview?
           </h2>
           <p className="text-sm text-light-text/60 dark:text-dark-text/60 mt-1">
-            This will use 1 of your {credits} remaining session{credits === 1 ? '' : 's'}.
+            You have {credits} interview{credits === 1 ? '' : 's'} left. One is used when you answer the first question.
           </p>
         </div>
 

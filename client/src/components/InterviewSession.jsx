@@ -11,6 +11,7 @@ import InterviewSummary from './InterviewSummary';
 import ConfettiEffect from './ConfettiEffect';
 import { LoadingCard, Button } from './LoadingSpinner';
 import StartInterviewConfirmModal from './StartInterviewConfirmModal';
+import NoCreditsModal from './NoCreditsModal';
 import interviewService from '../services/interviewService';
 import { showSuccessToast, showErrorToast } from '../utils/errorHandler';
 import toast from 'react-hot-toast';
@@ -110,6 +111,7 @@ const InterviewSession = () => {
 
   // Start-session confirmation modal (prevents accidental quota burn)
   const [pendingStart, setPendingStart] = useState(null); // { role, apiDifficulty, fromCoach }
+  const [showNoCredits, setShowNoCredits] = useState(false);
 
   // Per-question timing (resets each question)
   const { elapsed, isRunning: timerRunning, start: startTimer, stop: stopTimer } = useQuestionTimer();
@@ -222,6 +224,10 @@ const InterviewSession = () => {
       if (!hasAnswerForLastQuestion && session.questions?.[lastQuestionIndex]) {
         setCurrentQuestion(session.questions[lastQuestionIndex]);
         setCurrentAnswerKey(''); setCurrentAnswerType('');
+      } else if (!hasPurchased && (session.answers?.length ?? 0) >= MAX_QUESTIONS) {
+        // A free interview that already reached its question limit: offer the packs
+        // instead of asking an 11th question.
+        setShowUpgradeModal(true);
       } else {
         // Generate new question using session data
         console.log('Generating new question for resumed session:', { role: session.role, difficulty: session.difficulty });
@@ -241,6 +247,11 @@ const InterviewSession = () => {
   };
 
   const beginSession = async ({ role, apiDifficulty, fromCoach }) => {
+    if (currentUser && (currentUser.sessionCredits ?? 0) <= 0) {
+      setShowNoCredits(true);
+      if (fromCoach) setPhase('setup');
+      return;
+    }
     setIsLoading(true);
     try {
       const session = await interviewService.createSession(role, apiDifficulty);
@@ -261,7 +272,12 @@ const InterviewSession = () => {
       showSuccessToast('Interview started! Good luck!');
     } catch (error) {
       console.error('Failed to start interview:', error);
-      showErrorToast('Failed to start interview');
+      if (error?.response?.status === 402) {
+        setShowNoCredits(true);
+        refreshUser();
+      } else {
+        showErrorToast('Failed to start interview');
+      }
       if (fromCoach) setPhase('setup');
     } finally {
       setIsLoading(false);
@@ -275,6 +291,10 @@ const InterviewSession = () => {
     }
     if (!difficulty) {
       toast.error('Please select a difficulty level');
+      return;
+    }
+    if (currentUser && (currentUser.sessionCredits ?? 0) <= 0) {
+      setShowNoCredits(true);
       return;
     }
     const apiDifficulty = difficulty === 'beginner' ? 'easy' :
@@ -537,6 +557,8 @@ const InterviewSession = () => {
 
       await interviewService.addQuestionAnswer(currentSession.id, currentQuestion, answer, evaluation);
       savedSuccessfully = true;
+      // The first saved answer uses one interview credit, so update the counter in the header.
+      if (answeredCount === 1) refreshUser();
 
       if (!isLastQuestion) {
         await generateQuestion({
@@ -547,7 +569,13 @@ const InterviewSession = () => {
       }
     } catch (error) {
       console.error('Failed to process answer:', error);
-      showErrorToast('Failed to process your answer');
+      if (error?.response?.status === 402) {
+        // No credit left to pay for this interview: offer the packs.
+        setShowNoCredits(true);
+        refreshUser();
+      } else {
+        showErrorToast('Failed to process your answer');
+      }
       setMessages(prev => prev.map((msg, index) =>
         index === newMsgIndex ? { ...msg, isEvaluating: false } : msg
       ));
@@ -599,6 +627,8 @@ const InterviewSession = () => {
             await generateQuestion();
           } catch {
             toast.error('Payment verification failed. Contact support if amount was deducted.');
+          } finally {
+            setLoadingPack(null);
           }
         },
         prefill: {
@@ -679,6 +709,12 @@ const InterviewSession = () => {
   if (phase === 'setup') {
     return (
       <>
+        <NoCreditsModal
+          open={showNoCredits}
+          isFreeUser={(currentUser?.totalSessionCredits ?? 3) <= 3}
+          onBuy={() => { setShowNoCredits(false); navigate('/upgrade'); }}
+          onClose={() => setShowNoCredits(false)}
+        />
         <StartInterviewConfirmModal
           open={!!pendingStart}
           credits={currentUser?.sessionCredits ?? 0}
@@ -787,6 +823,13 @@ const InterviewSession = () => {
           </div>
         </div>
       )}
+
+      <NoCreditsModal
+        open={showNoCredits}
+        isFreeUser={(currentUser?.totalSessionCredits ?? 3) <= 3}
+        onBuy={() => { setShowNoCredits(false); navigate('/upgrade'); }}
+        onClose={() => setShowNoCredits(false)}
+      />
 
       {/* Upgrade modal — shown when free user hits the 10-question cap */}
       {showUpgradeModal && (

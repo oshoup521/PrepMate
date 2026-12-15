@@ -129,9 +129,19 @@ export class UsersService {
     });
   }
 
-  async deductSessionCredit(userId: string): Promise<void> {
-    const user = await this.findById(userId);
-    if (!user || user.sessionCredits <= 0) return;
-    await this.usersRepository.decrement({ id: userId }, 'sessionCredits', 1);
+  /**
+   * Uses one interview credit. The check and the decrement happen in one
+   * UPDATE so two requests at once can't push the balance below zero.
+   * Returns true when a credit was actually used.
+   */
+  async deductSessionCredit(userId: string): Promise<boolean> {
+    const result = await this.usersRepository
+      .createQueryBuilder()
+      .update()
+      .set({ sessionCredits: () => '"sessionCredits" - 1' })
+      .where('id = :id', { id: userId })
+      .andWhere('"sessionCredits" > 0')
+      .execute();
+    return (result.affected ?? 0) > 0;
   }
 }
