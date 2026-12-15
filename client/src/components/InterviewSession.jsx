@@ -724,7 +724,7 @@ const InterviewSession = () => {
           onCancel={cancelStart}
         />
         <div className="min-h-screen bg-light-bg dark:bg-dark-bg">
-          <div className="container-responsive py-8">
+          <div className="container-responsive py-6 sm:py-8">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-6">
               <h1 className="text-2xl font-bold text-light-text dark:text-dark-text mb-2">
@@ -743,11 +743,11 @@ const InterviewSession = () => {
                 onDifficultySelect={setDifficulty}
               />
               
-              <div className="px-4 pb-4 text-center border-t border-light-border dark:border-dark-border pt-4">
+              <div className="sticky bottom-0 sm:static px-4 pb-4 pt-4 text-center border-t border-light-border dark:border-dark-border bg-white/95 dark:bg-dark-muted/95 backdrop-blur rounded-b-xl" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
                 <Button
                   onClick={startNewSession}
                   disabled={!selectedRole || !difficulty || isLoading}
-                  className="px-8 py-3 text-base font-medium bg-gradient-to-r from-forest to-forest/90 hover:from-forest/90 hover:to-forest text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full sm:w-auto inline-flex justify-center px-8 py-3 text-base font-semibold bg-forest hover:bg-forest-700 text-white rounded-xl shadow-sm transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isLoading ? (
                     <div className="flex items-center">
@@ -839,7 +839,7 @@ const InterviewSession = () => {
           className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/50 p-4"
           onClick={(e) => { if (e.target === e.currentTarget) { setShowUpgradeModal(false); endInterview(); } }}
         >
-          <div className="bg-white dark:bg-dark-muted rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-white dark:bg-dark-muted rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
 
             {/* Top band */}
             <div className="bg-gradient-to-r from-forest/10 to-sage/10 dark:from-forest/20 dark:to-sage/20 px-6 py-5 text-center border-b border-forest/10 dark:border-forest/20">
@@ -852,7 +852,7 @@ const InterviewSession = () => {
                 You've answered 10 questions!
               </h2>
               <p className="text-sm text-light-text/60 dark:text-dark-text/60 mt-1">
-                Free sessions are limited to 10 questions. Buy a pack to keep this interview going — no restart needed.
+                Free interviews have up to 10 questions. Buy a pack to keep this interview going, with no restart needed.
               </p>
             </div>
 
@@ -863,7 +863,7 @@ const InterviewSession = () => {
               if (!isFirstBuyer) return null;
               return (
                 <div className="mx-5 mt-4 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                  <span className="font-semibold">How this works:</span> Your {freeCredits} free session{freeCredits !== 1 ? 's' : ''} count toward whichever pack you choose — they are not added on top. You get exactly the number of sessions shown below, all unlimited.
+                  <span className="font-semibold">How this works:</span> Your {freeCredits} free interview{freeCredits !== 1 ? 's' : ''} count toward whichever pack you choose and are not added on top. You get exactly the number of interviews shown below, with no question limit.
                 </div>
               );
             })()}
@@ -898,8 +898,8 @@ const InterviewSession = () => {
                       </div>
                       <span className="text-xs text-light-text/50 dark:text-dark-text/50">
                         {isFirstBuyer
-                          ? `${freeCredits} free unlocked + ${addedNew} new = ${netSessions} sessions total`
-                          : `${pack.sessions} sessions added · ${netSessions} total`
+                          ? `${freeCredits} free unlocked + ${addedNew} new = ${netSessions} interviews total`
+                          : `${pack.sessions} interviews added · ${netSessions} total`
                         } · unlimited questions
                       </span>
                     </div>
@@ -935,109 +935,90 @@ const InterviewSession = () => {
         </div>
       )}
 
-      {/* Fixed Header */}
-      <div className="flex-shrink-0 bg-white/95 dark:bg-dark-bg/95 backdrop-blur-md border-b border-forest/10 dark:border-sage/20 shadow-sm z-40">
-        <div className="container-responsive py-3">
-          <div className="max-w-5xl mx-auto">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center space-x-4">
-                <div className="w-10 h-10 bg-gradient-to-br from-forest-700 to-forest rounded-lg flex items-center justify-center shadow-md">
-                  <span className="text-white font-bold text-base">A</span>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-lg sm:text-xl font-bold text-light-text dark:text-dark-text">
-                      Interview with Alex
-                    </h1>
-                    {sessionHasLimit && (
-                      <span className="hidden sm:inline-flex items-center rounded-full bg-sand-200 dark:bg-sand/15 px-2 py-0.5 text-[11px] font-semibold text-olive-800 dark:text-sand">
-                        Free plan
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center space-x-3 text-xs text-light-text/60 dark:text-dark-text/60">
-                    <span className="flex items-center">
-                      <span className={`inline-block w-2 h-2 rounded-full mr-2 ${
-                        difficulty === 'beginner' ? 'bg-green-500' :
-                        difficulty === 'intermediate' ? 'bg-yellow-500' : 'bg-red-500'
-                      }`}></span>
-                      {difficulty.charAt(0).toUpperCase() + difficulty.slice(1)}
+      {/* Interview header */}
+      <div className="flex-shrink-0 bg-white/95 dark:bg-dark-bg/95 backdrop-blur-md border-b border-light-border dark:border-dark-border z-40">
+        <div className="container-responsive py-2.5 sm:py-3">
+          <div className="max-w-4xl mx-auto">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 bg-gradient-to-br from-forest-700 to-forest rounded-xl flex items-center justify-center shadow-sm flex-shrink-0">
+                <span className="text-white font-bold text-sm sm:text-base">A</span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <h1 className="text-base sm:text-lg font-semibold text-light-text dark:text-dark-text truncate">
+                    {selectedRole ? `${selectedRole} interview` : 'Interview with Alex'}
+                  </h1>
+                  {sessionHasLimit && (
+                    <span className="hidden sm:inline-flex items-center rounded-full bg-sand-200 dark:bg-sand/15 px-2 py-0.5 text-[11px] font-semibold text-olive-800 dark:text-sand flex-shrink-0">
+                      Free plan
                     </span>
-                    <span>•</span>
-                    <span>Question {questionCount}{sessionHasLimit ? ` / ${MAX_QUESTIONS}` : ''}</span>
-                    <span>•</span>
-                    <span>{answerCount} answered</span>
-                    {sessionTimerRunning && (
-                      <>
-                        <span>•</span>
-                        <span
-                          className="font-mono"
-                          title="Total interview time"
-                        >
-                          ⏱ {formatTime(sessionElapsed)}
-                        </span>
-                      </>
-                    )}
-                  </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 text-xs text-light-text/60 dark:text-dark-text/60 mt-0.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className={`inline-block w-1.5 h-1.5 rounded-full ${
+                      difficulty === 'beginner' ? 'bg-green-500' :
+                      difficulty === 'intermediate' ? 'bg-amber-500' : 'bg-red-500'
+                    }`}></span>
+                    {difficulty.charAt(0).toUpperCase() + difficulty.slice(1)}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>Q{questionCount}{sessionHasLimit ? ` of ${MAX_QUESTIONS}` : ''}</span>
+                  {sessionTimerRunning && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums" title="Total interview time">{formatTime(sessionElapsed)}</span>
+                    </>
+                  )}
                 </div>
               </div>
-              
-              <div className="flex items-center space-x-3">
-                <div className="hidden sm:flex items-center space-x-2 text-xs text-light-text/60 dark:text-dark-text/60">
-                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                  <span>Live Session</span>
-                </div>
-                <Button
-                  onClick={endInterview}
-                  variant="outline"
-                  size="sm"
-                  disabled={isLoading || isEndingInterview}
-                  className="border-red-300 text-red-600 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20 text-xs px-3 py-1"
-                >
-                  End Interview
-                </Button>
-              </div>
+              <Button
+                onClick={endInterview}
+                variant="outline"
+                size="sm"
+                disabled={isLoading || isEndingInterview}
+                className="flex-shrink-0 border-red-300 text-red-600 hover:bg-red-50 dark:border-red-700/60 dark:text-red-400 dark:hover:bg-red-900/20 text-xs px-3"
+              >
+                <span className="sm:hidden">End</span>
+                <span className="hidden sm:inline">End interview</span>
+              </Button>
             </div>
             {sessionHasLimit && (
-              <div className="mt-3">
-                <div className="flex items-center justify-between text-[11px] text-light-text/60 dark:text-dark-text/60 mb-1">
-                  <span>{Math.min(answerCount, MAX_QUESTIONS)} of {MAX_QUESTIONS} questions answered</span>
-                  <span>Free interviews have up to {MAX_QUESTIONS} questions</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-forest/10 dark:bg-sage/15 overflow-hidden">
+              <div className="mt-2.5">
+                <div className="h-1 rounded-full bg-forest/10 dark:bg-sage/15 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={MAX_QUESTIONS} aria-valuenow={Math.min(answerCount, MAX_QUESTIONS)} aria-label="Questions answered">
                   <div
                     className="h-full rounded-full bg-forest dark:bg-sage transition-all duration-500"
                     style={{ width: `${Math.min(100, (answerCount / MAX_QUESTIONS) * 100)}%` }}
                   />
                 </div>
+                <p className="mt-1 text-[11px] text-light-text/50 dark:text-dark-text/50">
+                  {Math.min(answerCount, MAX_QUESTIONS)} of {MAX_QUESTIONS} answered · free interviews have up to {MAX_QUESTIONS} questions
+                </p>
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Main Content Area – scrollable chat */}
+      {/* Chat: questions on the left, your answers on the right, the review under each answer */}
       <div className="interview-chat-area" ref={scrollAreaRef}>
         <div className="container-responsive">
-          <div className="max-w-5xl mx-auto py-4">
-            <div
-              ref={chatContainerRef}
-              className="px-2 sm:px-4 space-y-6 pb-4"
-            >
+          <div className="max-w-4xl mx-auto py-4 sm:py-6">
+            <div ref={chatContainerRef} className="sm:px-2 pb-4">
                 {messages.length === 0 && (
                   <div className="text-center py-16">
-                    <div className="w-16 h-16 bg-gradient-to-br from-forest-700 to-forest rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
-                      <span className="text-white font-bold text-2xl">A</span>
+                    <div className="w-14 h-14 bg-gradient-to-br from-forest-700 to-forest rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-md">
+                      <span className="text-white font-bold text-xl">A</span>
                     </div>
-                    <h3 className="text-lg font-semibold text-light-text dark:text-dark-text mb-2">
-                      Alex is getting ready...
+                    <h3 className="text-lg font-semibold text-light-text dark:text-dark-text mb-1">
+                      Alex is getting ready
                     </h3>
-                    <p className="text-light-text/60 dark:text-dark-text/60">
-                      Your interviewer will be with you in just a moment.
+                    <p className="text-sm text-light-text/60 dark:text-dark-text/60">
+                      Your first question will appear in a moment.
                     </p>
                   </div>
                 )}
-                
+
                 {messages.map((message, index) => {
                   const nextMsg = messages[index + 1];
                   const isAnswered = message.sender === 'ai' && nextMsg && nextMsg.sender === 'user';
@@ -1049,88 +1030,66 @@ const InterviewSession = () => {
                     !message.isGreeting &&
                     index === messages.length - 1;
                   const answeredTime = isAnswered ? nextMsg.timeTaken : undefined;
+                  // A new question starts a new block, with a little more space above it.
+                  const gap = index === 0 ? '' : message.sender === 'ai' ? 'mt-8 sm:mt-10' : 'mt-3 sm:mt-4';
                   return (
-                  <div
-                    key={index}
-                    className={`w-full ${index > 0 ? 'mt-8' : ''}`}
-                  >
+                  <div key={index} className={`w-full ${gap}`}>
                     {message.sender === 'user' ? (
                       <>
-                      {/* Your answer, right side */}
-                      <div className="flex justify-end">
-                        <div className="flex items-start space-x-4 max-w-4xl flex-row-reverse space-x-reverse">
-                          {/* User Avatar */}
-                          <div className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-forest to-forest/80 dark:from-sage dark:to-sage/80">
-                            <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                            </svg>
-                          </div>
-                          
-                          {/* User Message */}
-                          <div className="text-right">
-                            <div className="inline-block px-5 py-4 rounded-2xl shadow-md max-w-3xl bg-gradient-to-r from-forest to-forest/90 dark:from-sage dark:to-sage/90 text-white">
-                              <AnswerText
-                                text={message.text}
-                                className="text-base leading-relaxed text-left"
-                              />
+                        <div className="flex justify-end">
+                          <div className="max-w-[88%] sm:max-w-[75%]">
+                            <div className="px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl rounded-tr-md bg-forest text-white dark:bg-sage/90 dark:text-forest-900 shadow-sm">
+                              <AnswerText text={message.text} className="text-[15px] sm:text-base leading-relaxed text-left break-words" />
                             </div>
-                            
                             {!message.isEvaluating && !message.evaluation && (
-                              <div className="mt-2 flex items-center justify-end gap-2 text-xs text-light-text/40 dark:text-dark-text/40">
+                              <div className="mt-1.5 flex items-center justify-end gap-2 text-[11px] text-light-text/45 dark:text-dark-text/45">
                                 <span>You</span>
                                 {message.timeTaken !== undefined && (
-                                  <span className="font-mono">{formatTime(message.timeTaken)}</span>
+                                  <span className="font-mono tabular-nums">{formatTime(message.timeTaken)}</span>
                                 )}
                               </div>
                             )}
                           </div>
                         </div>
-                      </div>
-                      {(message.isEvaluating || message.evaluation) && (
-                        <div className="mt-3 sm:pl-16">
-                          <AnswerReview
-                            evaluating={message.isEvaluating}
-                            streamingText={message.streamingFeedback}
-                            evaluation={message.evaluation}
-                            timeTaken={message.timeTaken}
-                            formatTime={formatTime}
-                          />
-                        </div>
-                      )}
+                        {(message.isEvaluating || message.evaluation) && (
+                          <div className="mt-3 sm:pl-11">
+                            <AnswerReview
+                              evaluating={message.isEvaluating}
+                              streamingText={message.streamingFeedback}
+                              evaluation={message.evaluation}
+                              timeTaken={message.timeTaken}
+                              formatTime={formatTime}
+                            />
+                          </div>
+                        )}
                       </>
                     ) : (
-                      // AI Question - Left Side
-                      <div className="flex justify-start">
-                        <div className="flex items-start space-x-4 max-w-4xl">
-                          {/* Alex Avatar */}
-                          <div className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-forest-700 to-forest shadow-md">
-                            <span className="text-white font-bold text-lg">A</span>
+                      <div className="flex items-start gap-2.5 sm:gap-3">
+                        <div className="hidden sm:flex w-8 h-8 rounded-xl items-center justify-center flex-shrink-0 bg-gradient-to-br from-forest-700 to-forest shadow-sm mt-6">
+                          <span className="text-white font-bold text-sm">A</span>
+                        </div>
+                        <div className="min-w-0 max-w-full sm:max-w-[85%]">
+                          <div className="flex items-center gap-2 mb-1.5">
+                            <span className="text-xs font-semibold text-forest-700 dark:text-sage">Alex</span>
+                            {isActiveQuestion && timerRunning && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono tabular-nums bg-forest-50 dark:bg-sage/10 text-forest-700 dark:text-sage">
+                                <span className="inline-block w-1.5 h-1.5 rounded-full bg-forest animate-pulse" />
+                                {formatTime(elapsed)}
+                              </span>
+                            )}
+                            {answeredTime !== undefined && (
+                              <span className="text-[11px] font-mono tabular-nums text-light-text/45 dark:text-dark-text/45">
+                                answered in {formatTime(answeredTime)}
+                              </span>
+                            )}
                           </div>
-
-                          {/* Alex Message */}
-                          <div className="text-left">
-                            <div className="flex items-center gap-2 mb-1 ml-1">
-                              <span className="text-xs font-medium text-forest-700 dark:text-sage">Alex</span>
-                              {isActiveQuestion && timerRunning && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-forest-50 dark:bg-sage/10 text-forest-700 dark:text-sage">
-                                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-forest animate-pulse" />
-                                  {formatTime(elapsed)}
-                                </span>
+                          <div className="px-4 py-3 sm:px-5 sm:py-4 rounded-2xl rounded-tl-md bg-white dark:bg-dark-muted border border-light-border dark:border-dark-border shadow-sm text-light-text dark:text-dark-text">
+                            <p className="text-[15px] sm:text-base leading-relaxed whitespace-pre-wrap break-words">
+                              {message.text || (message.isStreaming ? ' ' : '')}
+                              {message.isStreaming && (
+                                <span className="inline-block w-0.5 h-[1.1em] bg-forest dark:bg-sage ml-0.5 align-middle animate-pulse" />
                               )}
-                              {answeredTime !== undefined && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">
-                                  Taken {formatTime(answeredTime)}
-                                </span>
-                              )}
-                            </div>
-                            <div className="inline-block px-5 py-4 rounded-2xl shadow-md max-w-3xl bg-white dark:bg-dark-muted border border-gray-200 dark:border-gray-700 text-light-text dark:text-dark-text">
-                              <p className="text-base leading-relaxed whitespace-pre-wrap">
-                                {message.text || (message.isStreaming ? '\u00A0' : '')}
-                                {message.isStreaming && (
-                                  <span className="inline-block w-0.5 h-[1.1em] bg-forest dark:bg-sage ml-0.5 align-middle animate-pulse" />
-                                )}
-                              </p>
-                            </div>
+                            </p>
                           </div>
                         </div>
                       </div>
@@ -1140,22 +1099,20 @@ const InterviewSession = () => {
                 })}
 
                 {isGeneratingQuestion && !messages.some(m => m.isStreaming) && (
-                  <div className="flex justify-start mt-8">
-                    <div className="flex items-start space-x-4 max-w-4xl">
-                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-forest-700 to-forest flex items-center justify-center flex-shrink-0 shadow-md">
-                        <span className="text-white font-bold text-lg">A</span>
-                      </div>
-                      <div>
-                        <div className="text-xs font-medium text-forest-700 dark:text-sage mb-1 ml-1">Alex</div>
-                        <div className="bg-white dark:bg-dark-muted border border-gray-200 dark:border-gray-700 px-5 py-4 rounded-2xl shadow-md">
-                          <div className="flex items-center space-x-2">
-                            <div className="flex space-x-1">
-                              <div className="w-2 h-2 bg-forest-400 rounded-full animate-bounce"></div>
-                              <div className="w-2 h-2 bg-forest-400 rounded-full animate-bounce" style={{ animationDelay: '0.15s' }}></div>
-                              <div className="w-2 h-2 bg-forest-400 rounded-full animate-bounce" style={{ animationDelay: '0.3s' }}></div>
-                            </div>
-                            <span className="text-sm text-light-text/60 dark:text-dark-text/60 italic">Alex is thinking...</span>
+                  <div className="flex items-start gap-2.5 sm:gap-3 mt-8">
+                    <div className="hidden sm:flex w-8 h-8 rounded-xl bg-gradient-to-br from-forest-700 to-forest items-center justify-center flex-shrink-0 shadow-sm mt-6">
+                      <span className="text-white font-bold text-sm">A</span>
+                    </div>
+                    <div>
+                      <div className="text-xs font-semibold text-forest-700 dark:text-sage mb-1.5">Alex</div>
+                      <div className="bg-white dark:bg-dark-muted border border-light-border dark:border-dark-border px-4 py-3 rounded-2xl rounded-tl-md shadow-sm">
+                        <div className="flex items-center gap-2">
+                          <div className="flex gap-1" aria-hidden="true">
+                            <div className="w-1.5 h-1.5 bg-forest-400 rounded-full animate-bounce"></div>
+                            <div className="w-1.5 h-1.5 bg-forest-400 rounded-full animate-bounce" style={{ animationDelay: '0.15s' }}></div>
+                            <div className="w-1.5 h-1.5 bg-forest-400 rounded-full animate-bounce" style={{ animationDelay: '0.3s' }}></div>
                           </div>
+                          <span className="text-sm text-light-text/60 dark:text-dark-text/60">Writing the next question</span>
                         </div>
                       </div>
                     </div>
@@ -1167,9 +1124,9 @@ const InterviewSession = () => {
       </div>
 
       {/* Input Bar – sticks above virtual keyboard on mobile */}
-      <div className="interview-input-bar bg-white/90 dark:bg-dark-bg/90 backdrop-blur-xl border-t border-forest/10 dark:border-sage/20 shadow-lg z-40">
-        <div className="container-responsive py-3 sm:py-4">
-          <div className="max-w-5xl mx-auto">
+      <div className="interview-input-bar bg-light-bg/95 dark:bg-dark-bg/95 backdrop-blur-xl border-t border-light-border dark:border-dark-border z-40">
+        <div className="container-responsive py-2.5 sm:py-4">
+          <div className="max-w-4xl mx-auto">
             {answerMode === 'code' ? (
               <Suspense fallback={<div className="text-sm text-light-text/60 dark:text-dark-text/60 py-6 text-center">Loading code editor...</div>}>
                 <CodeAnswerEditor
@@ -1189,18 +1146,24 @@ const InterviewSession = () => {
                   : isGeneratingQuestion 
                     ? "Please wait for the next question..."
                     : currentQuestion 
-                      ? "Type your answer here..."
+                      ? "Type your answer..."
                       : "Preparing interview..."
               }
             />
             {currentQuestion && !isEndingInterview && (
-              <div className="mt-2 text-right">
+              <div className="mt-1.5 flex items-center justify-between gap-3">
+                <span className="hidden sm:inline text-[11px] text-light-text/45 dark:text-dark-text/45">
+                  Enter to send · Shift + Enter for a new line
+                </span>
                 <button
                   type="button"
                   onClick={() => setAnswerMode('code')}
-                  className="text-xs text-forest dark:text-sage hover:underline"
+                  className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-forest dark:text-sage hover:underline underline-offset-2"
                 >
-                  Answer with code instead
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                  </svg>
+                  Answer with code
                 </button>
               </div>
             )}

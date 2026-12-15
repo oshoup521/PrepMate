@@ -33,7 +33,7 @@ const StartInterviewConfirmModal = ({ open, credits = 0, isFreeUser = false, onC
       className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/50 p-4"
       onClick={(e) => { if (e.target === e.currentTarget) onCancel?.(); }}
     >
-      <div className="bg-white dark:bg-dark-muted rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div className="bg-white dark:bg-dark-muted rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
         <div className="bg-gradient-to-r from-forest/10 to-sage/10 dark:from-forest/20 dark:to-sage/20 px-6 py-6 text-center border-b border-forest/10 dark:border-forest/20">
           <div className="w-12 h-12 rounded-full bg-forest/10 dark:bg-forest/20 flex items-center justify-center mx-auto mb-3">
             <svg className="w-6 h-6 text-forest dark:text-sage" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -3,14 +3,14 @@ import { Link } from 'react-router-dom';
 import { FREE_INTERVIEWS, FREE_QUESTIONS_PER_INTERVIEW, isFreeUser, interviewsLeft } from '../utils/plan';
 
 /** Plan summary for the dashboard: what's left and what the free plan includes. */
-const PlanCard = ({ user }) => {
+const PlanCard = ({ user, stacked = false }) => {
   if (!user) return null;
   const free = isFreeUser(user);
   const left = interviewsLeft(user);
   const out = left === 0;
 
   return (
-    <div className={`card p-5 sm:p-6 mb-8 sm:mb-10 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 ${
+    <div className={`card p-5 sm:p-6 flex flex-col gap-4 ${stacked ? '' : 'mb-8 sm:mb-10 sm:flex-row sm:items-center sm:gap-6'} ${
       out ? 'border-amber-300 dark:border-amber-700/60' : ''
     }`}>
       <div className="flex-1 min-w-0">

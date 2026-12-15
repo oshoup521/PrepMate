@@ -56,7 +56,7 @@ const ChatInterface = ({ onSendMessage, isLoading, disabled, placeholder }) => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
       const scrollHeight = textareaRef.current.scrollHeight;
-      textareaRef.current.style.height = Math.min(scrollHeight, 120) + 'px';
+      textareaRef.current.style.height = Math.min(scrollHeight, 160) + 'px';
     }
   }, [message]);
 
@@ -74,15 +74,15 @@ const ChatInterface = ({ onSendMessage, isLoading, disabled, placeholder }) => {
               placeholder ||
               (isDisabled
                 ? 'Please wait...'
-                : 'Type your answer here... (Press Enter to send, Shift+Enter for new line)')
+                : 'Type your answer...')
             }
             disabled={isDisabled}
             className={`
               w-full resize-none rounded-xl border transition-all duration-200
-              py-3 text-sm min-h-[48px]
+              py-3 text-base sm:text-sm min-h-[52px] leading-relaxed
               ${showVoiceBtn ? 'pl-10 pr-16' : 'px-4 pr-12'}
               placeholder-light-text/40 dark:placeholder-dark-text/40
-              bg-light-bg dark:bg-dark-bg
+              bg-white dark:bg-dark-muted shadow-sm
               border-light-border dark:border-dark-border
               text-light-text dark:text-dark-text
               focus:outline-none focus:ring-2 focus:ring-forest/20 dark:focus:ring-sage/20
@@ -90,7 +90,7 @@ const ChatInterface = ({ onSendMessage, isLoading, disabled, placeholder }) => {
               disabled:opacity-50 disabled:cursor-not-allowed
             `}
             rows={1}
-            style={{ maxHeight: '120px', overflowY: 'auto' }}
+            style={{ maxHeight: '160px', overflowY: 'auto' }}
           />
 
           {/* Mic button — vertically centered, left inside the textarea */}
@@ -125,7 +125,7 @@ const ChatInterface = ({ onSendMessage, isLoading, disabled, placeholder }) => {
           )}
 
           {/* Character count — bottom right, aligns with textarea padding */}
-          <div className="absolute right-3 bottom-3 text-xs text-light-text/40 dark:text-dark-text/40">
+          <div className={`absolute right-3 bottom-3 text-[11px] tabular-nums ${message.length > 1000 ? 'text-red-500' : message.length > 900 ? 'text-amber-600 dark:text-amber-400' : 'text-light-text/35 dark:text-dark-text/35'}`}>
             {message.length}/1000
           </div>
         </div>
@@ -135,14 +135,14 @@ const ChatInterface = ({ onSendMessage, isLoading, disabled, placeholder }) => {
           type="submit"
           disabled={!message.trim() || isDisabled || message.length > 1000}
           className={`
-            transition-all duration-200 flex-shrink-0 self-stretch min-h-[48px] rounded-xl font-medium
+            transition-colors duration-200 flex-shrink-0 self-end h-[52px] rounded-xl font-semibold text-sm
             ${!message.trim() || isDisabled || message.length > 1000
               ? 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'
-              : 'bg-gradient-to-r from-forest to-forest/90 hover:from-forest/90 hover:to-forest text-white hover:shadow-lg hover:scale-105 active:scale-95'
+              : 'bg-forest hover:bg-forest-700 dark:bg-sage dark:hover:bg-sage-700 dark:text-forest-900 text-white shadow-sm active:scale-[0.98]'
             }
             px-3 sm:px-6
             flex items-center justify-center
-            min-w-[48px] sm:min-w-[120px]
+            min-w-[52px] sm:min-w-[110px]
           `}
         >
           {isDisabled ? (
@@ -157,12 +157,11 @@ const ChatInterface = ({ onSendMessage, isLoading, disabled, placeholder }) => {
             </>
           ) : (
             <>
-              <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+              <span className="hidden sm:inline mr-2">Send</span>
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 12h14M13 6l6 6-6 6" />
               </svg>
-              <span className="hidden sm:inline">Send Answer</span>
-              <span className="sm:hidden">Send</span>
+              <span className="sr-only">Send answer</span>
             </>
           )}
         </button>

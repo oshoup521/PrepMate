@@ -44,6 +44,8 @@ const useIsDark = () => {
  * Sends the code and its language; Ctrl/Cmd+Enter submits, Enter adds a line.
  */
 const CodeAnswerEditor = ({ onSubmit, onSwitchToText, disabled }) => {
+  // Phones have little room once the keyboard is open, so keep the editor shorter there.
+  const [isSmallScreen] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches);
   const [code, setCode] = useState('');
   const [language, setLanguage] = useState(loadPreferredLanguage);
   const isDark = useIsDark();
@@ -100,7 +102,7 @@ const CodeAnswerEditor = ({ onSubmit, onSwitchToText, disabled }) => {
         <CodeMirror
           value={code}
           onChange={setCode}
-          height="220px"
+          height={isSmallScreen ? '160px' : '220px'}
           theme={isDark ? 'dark' : 'light'}
           extensions={extensions}
           editable={!disabled}

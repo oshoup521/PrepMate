@@ -2,7 +2,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import AuthContext from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import interviewService from '../services/interviewService';
-import { LoadingPage, LoadingCard, Button } from './LoadingSpinner';
+import { LoadingPage, Button } from './LoadingSpinner';
 import { showErrorToast } from '../utils/errorHandler';
 import PlanCard from './PlanCard';
 
@@ -77,13 +77,25 @@ const Dashboard = () => {
   };
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
+    if (!dateString) return '';
+    return new Date(dateString).toLocaleString('en-IN', {
       day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
     });
+  };
+
+  const difficultyKey = (d) => {
+    const v = (d || '').toLowerCase();
+    if (v === 'beginner' || v === 'easy') return 'easy';
+    if (v === 'advanced' || v === 'hard') return 'hard';
+    return 'medium';
+  };
+  const difficultyLabel = (d) => {
+    const v = (d || '').toLowerCase();
+    if (!v) return 'Medium';
+    return v.charAt(0).toUpperCase() + v.slice(1);
   };
 
   const getDifficultyColor = (difficulty) => {
@@ -92,26 +104,6 @@ const Dashboard = () => {
       case 'medium': return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300';
       case 'hard': return 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300';
       default: return 'bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-300';
-    }
-  };
-
-  const getStatusColor = (session) => {
-    if (session.completed && session.status === 'completed') {
-      return 'status-completed';
-    } else if (session.status === 'in_progress') {
-      return 'status-in-progress';
-    } else {
-      return 'status-active';
-    }
-  };
-
-  const getStatusText = (session) => {
-    if (session.completed && session.status === 'completed') {
-      return 'Completed';
-    } else if (session.status === 'in_progress') {
-      return 'In Progress';
-    } else {
-      return 'Active';
     }
   };
 
@@ -154,360 +146,190 @@ const Dashboard = () => {
     return <LoadingPage message="Loading your dashboard..." />;
   }
 
+  const firstName = (currentUser?.name || '').trim().split(' ')[0] || 'there';
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const isInProgress = (s) => !s.completed && s.status !== 'completed';
+  const resumable = sessions.find(isInProgress);
+  const recent = sessions.slice(0, 6);
+  const answeredCount = (s) => s.answers?.length ?? s.questions?.length ?? 0;
+  const avg = progressStats.averageScore;
+  const hasAvg = avg !== null && avg !== undefined && !isNaN(parseFloat(avg));
+
+  const stats = [
+    { label: 'Interviews', value: progressStats.totalSessions, icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' },
+    { label: 'Completed', value: progressStats.completedSessions, icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z' },
+    { label: 'In progress', value: progressStats.inProgressSessions, icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
+    { label: 'Average score', value: hasAvg ? `${parseFloat(avg).toFixed(1).replace(/\.0$/, '')}/10` : '–', icon: 'M13 7h8m0 0v8m0-8l-8 8-4-4-6 6', tone: hasAvg ? getScoreColor(avg) : '' },
+  ];
+
   return (
-    <div className="container-responsive section-spacing">
+    <div className="container-responsive py-6 sm:py-10">
+      {/* Greeting + main actions */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-6 sm:mb-8">
+        <div>
+          <p className="text-sm font-medium text-forest dark:text-sage">{greeting}</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-light-text dark:text-dark-text mt-0.5">
+            Welcome back, {firstName}
+          </h1>
+          <p className="text-sm sm:text-base text-light-text/60 dark:text-dark-text/60 mt-1">
+            Here is where your interview practice stands.
+          </p>
+        </div>
+        <div className="flex gap-2 sm:gap-3">
+          <Button variant="outline" size="md" onClick={() => navigate('/coaches')} className="flex-1 sm:flex-none">
+            Browse coaches
+          </Button>
+          <Button
+            onClick={handleStartInterview}
+            variant="primary"
+            size="md"
+            className="flex-1 sm:flex-none shadow-sm"
+            leftIcon={
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 6v12m6-6H6" />
+              </svg>
+            }
+          >
+            New interview
+          </Button>
+        </div>
+      </div>
 
-
-      {/* Welcome Header */}
-      <div className="mb-8 sm:mb-12">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-          <div className="mb-4 sm:mb-0">
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-light-text dark:text-dark-text mb-2">
-              Welcome back, <span className="gradient-text">{currentUser?.name || 'User'}!</span>
-            </h1>
-            <p className="text-light-text/70 dark:text-dark-text/70 text-sm sm:text-base">
-              Here is where your interview practice stands.
+      {/* Resume the latest unfinished interview */}
+      {resumable && (
+        <div className="mb-6 sm:mb-8 rounded-2xl bg-gradient-to-r from-forest-700 to-forest text-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 shadow-md">
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-white/70">Pick up where you left off</p>
+            <p className="text-lg font-semibold mt-1 truncate">{resumable.role}</p>
+            <p className="text-sm text-white/75 mt-0.5">
+              {difficultyLabel(resumable.difficulty)} · {answeredCount(resumable)} answered · started {formatDate(resumable.createdAt)}
             </p>
           </div>
-          <div className="flex-shrink-0">
-            <Button
-              onClick={handleStartInterview}
-              variant="primary"
-              size="lg"
-              className="w-full sm:w-auto shadow-lg hover:shadow-xl"
-              leftIcon={
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+          <button
+            onClick={() => handleContinueSession(resumable.id)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white text-forest-800 font-semibold text-sm px-5 py-2.5 hover:bg-sand-100 transition-colors flex-shrink-0"
+          >
+            Continue interview
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+      )}
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
+        {stats.map((st) => (
+          <div key={st.label} className="card p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs sm:text-sm font-medium text-light-text/60 dark:text-dark-text/60">{st.label}</span>
+              <svg className="w-4 h-4 text-forest/60 dark:text-sage/60" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={st.icon} />
+              </svg>
+            </div>
+            <div className={`mt-2 text-2xl sm:text-3xl font-bold tracking-tight ${st.tone || 'text-light-text dark:text-dark-text'}`}>
+              {st.value}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-start">
+        {/* Recent interviews */}
+        <section className="lg:col-span-2 card overflow-hidden">
+          <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-light-border dark:border-dark-border">
+            <h2 className="text-base sm:text-lg font-semibold text-light-text dark:text-dark-text">Recent interviews</h2>
+            {sessions.length > 0 && (
+              <button onClick={() => navigate('/progress')} className="text-sm font-medium text-forest dark:text-sage hover:underline underline-offset-2">
+                View all
+              </button>
+            )}
+          </div>
+
+          {sessions.length === 0 ? (
+            <div className="text-center px-6 py-12">
+              <div className="w-14 h-14 bg-forest/10 dark:bg-sage/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <svg className="w-7 h-7 text-forest dark:text-sage" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
                 </svg>
-              }
-            >
-              Start New Interview
-            </Button>
-          </div>
-        </div>
-      </div>
+              </div>
+              <h3 className="font-semibold text-light-text dark:text-dark-text mb-1">No interviews yet</h3>
+              <p className="text-sm text-light-text/60 dark:text-dark-text/60 mb-5 max-w-sm mx-auto">
+                Pick a role and difficulty, answer up to 10 questions, and get feedback on every answer.
+              </p>
+              <Button onClick={handleStartInterview} variant="primary" size="md">Start your first interview</Button>
+            </div>
+          ) : (
+            <ul className="divide-y divide-light-border dark:divide-dark-border">
+              {recent.map((session) => {
+                const inProgress = isInProgress(session);
+                const scoreText = getScoreDisplay(session);
+                const rawScore = session.summary?.overallScore ?? session.summary?.score;
+                return (
+                  <li key={session.id} className="px-4 sm:px-6 py-4 hover:bg-forest/[0.03] dark:hover:bg-sage/[0.04] transition-colors">
+                    <div className="flex items-start sm:items-center gap-3 sm:gap-4">
+                      <div className="hidden sm:flex w-10 h-10 rounded-xl bg-forest/10 dark:bg-sage/10 items-center justify-center flex-shrink-0 text-sm font-bold text-forest dark:text-sage">
+                        {(session.role || '?').charAt(0).toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-light-text dark:text-dark-text truncate">{session.role}</p>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-light-text/55 dark:text-dark-text/55">
+                          <span>{formatDate(session.createdAt)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className={`status-badge ${getDifficultyColor(difficultyKey(session.difficulty))}`}>{difficultyLabel(session.difficulty)}</span>
+                          <span className={`status-badge ${inProgress ? 'status-in-progress' : 'status-completed'}`}>
+                            {inProgress ? 'In progress' : 'Completed'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2 sm:gap-4 flex-shrink-0">
+                        <span className={`text-sm font-semibold ${rawScore != null ? getScoreColor(rawScore) : 'text-light-text/40 dark:text-dark-text/40'}`}>
+                          {scoreText === 'N/A' ? '–' : scoreText}
+                        </span>
+                        {inProgress ? (
+                          <Button variant="primary" size="sm" onClick={() => handleContinueSession(session.id)}>Continue</Button>
+                        ) : (
+                          <Button variant="ghost" size="sm" onClick={() => handleViewSession(session.id)}>View</Button>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
-
-      <PlanCard user={currentUser} />
-
-      {/* Stats Overview */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-8 sm:mb-12">
-        <div className="card progress-card">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-forest/10 dark:bg-sage/10 rounded-lg flex items-center justify-center flex-shrink-0">
-              <svg className="w-5 h-5 text-forest dark:text-sage" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-            </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-bold text-forest dark:text-sage">
-                {progressStats.totalSessions}
-              </div>
-              <div className="text-xs sm:text-sm text-light-text/60 dark:text-dark-text/60">
-                Total
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="card progress-card">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-green-100 dark:bg-green-900/20 rounded-lg flex items-center justify-center flex-shrink-0">
-              <svg className="w-5 h-5 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-bold text-green-600 dark:text-green-400">
-                {progressStats.completedSessions}
-              </div>
-              <div className="text-xs sm:text-sm text-light-text/60 dark:text-dark-text/60">
-                Done
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="card progress-card">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-yellow-100 dark:bg-yellow-900/20 rounded-lg flex items-center justify-center flex-shrink-0">
-              <svg className="w-5 h-5 text-yellow-600 dark:text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-                {progressStats.inProgressSessions}
-              </div>
-              <div className="text-xs sm:text-sm text-light-text/60 dark:text-dark-text/60">
-                Active
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="card progress-card">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/20 rounded-lg flex items-center justify-center flex-shrink-0">
-              <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-              </svg>
-            </div>
-            <div>
-              <div className={`text-xl sm:text-2xl font-bold ${getScoreColor(progressStats.averageScore)}`}>
-                {progressStats.averageScore !== null && progressStats.averageScore !== undefined ? `${progressStats.averageScore}/10` : 'N/A'}
-              </div>
-              <div className="text-xs sm:text-sm text-light-text/60 dark:text-dark-text/60">
-                Avg Score
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Sessions */}
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl sm:text-2xl font-bold text-light-text dark:text-dark-text">
-            Recent Sessions
-              </h2>
-          {sessions.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate('/progress')}
-              rightIcon={
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        {/* Plan and shortcuts */}
+        <aside className="space-y-6">
+          <PlanCard user={currentUser} stacked />
+          <div className="card p-2">
+            {[
+              { to: '/coaches', title: 'Interview coaches', desc: 'Ready-made interviews by role and company', icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z' },
+              { to: '/progress', title: 'Progress', desc: 'Scores over time and weak areas', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z' },
+            ].map((l) => (
+              <button
+                key={l.to}
+                onClick={() => navigate(l.to)}
+                className="w-full flex items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-forest/5 dark:hover:bg-sage/10 transition-colors"
+              >
+                <span className="w-9 h-9 rounded-lg bg-forest/10 dark:bg-sage/10 flex items-center justify-center flex-shrink-0">
+                  <svg className="w-5 h-5 text-forest dark:text-sage" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={l.icon} />
+                  </svg>
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-medium text-light-text dark:text-dark-text">{l.title}</span>
+                  <span className="block text-xs text-light-text/55 dark:text-dark-text/55 truncate">{l.desc}</span>
+                </span>
+                <svg className="w-4 h-4 text-light-text/30 dark:text-dark-text/30" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
-              }
-            >
-              View All
-            </Button>
-          )}
-        </div>
-        
-          {sessions.length === 0 ? (
-          <div className="card text-center py-12">
-            <div className="w-16 h-16 bg-forest/10 dark:bg-sage/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-8 h-8 text-forest dark:text-sage" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </div>
-            <h3 className="text-lg font-semibold text-light-text dark:text-dark-text mb-2">
-              No sessions yet
-              </h3>
-            <p className="text-light-text/60 dark:text-dark-text/60 mb-6 max-w-md mx-auto">
-                Start your first interview session to begin tracking your progress and improving your skills.
-              </p>
-            <Button
-              onClick={handleStartInterview}
-              variant="primary"
-              size="lg"
-              leftIcon={
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                </svg>
-              }
-            >
-              Start Your First Interview
-            </Button>
+              </button>
+            ))}
           </div>
-        ) : (
-          <div className="space-y-4">
-            {/* Mobile view */}
-            <div className="block sm:hidden space-y-4">
-              {sessions.slice(0, 5).map((session) => (
-                <div key={session.id} className="card p-4">
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-light-text dark:text-dark-text">
-                        {session.role}
-                      </h3>
-                      <p className="text-sm text-light-text/60 dark:text-dark-text/60 mt-1">
-                        {formatDate(session.createdAt)}
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-end space-y-2">
-                      <span className={`status-badge ${getDifficultyColor(session.difficulty)}`}>
-                        {session.difficulty}
-                      </span>
-                      <span className={`status-badge ${getStatusColor(session)}`}>
-                        {getStatusText(session)}
-                      </span>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center justify-between">
-                    <div className="text-sm text-light-text/60 dark:text-dark-text/60">
-                                              Score: <span className={`font-semibold ${getScoreColor(session.summary?.overallScore || session.summary?.score || 0)}`}>
-                          {getScoreDisplay(session)}
-                        </span>
-                    </div>
-                    <div className="flex space-x-2">
-                      {session.status === 'in_progress' && !session.completed && (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() => handleContinueSession(session.id)}
-                        >
-                          Continue
-                        </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleViewSession(session.id)}
-                      >
-                        View
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Desktop view */}
-            <div className="hidden sm:block card overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-light-border dark:divide-dark-border">
-                  <thead className="bg-light-bg/50 dark:bg-dark-bg/50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-light-text/60 dark:text-dark-text/60 uppercase tracking-wider">
-                        Role & Date
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-light-text/60 dark:text-dark-text/60 uppercase tracking-wider">
-                        Difficulty
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-light-text/60 dark:text-dark-text/60 uppercase tracking-wider">
-                        Status
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-light-text/60 dark:text-dark-text/60 uppercase tracking-wider">
-                        Score
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-light-text/60 dark:text-dark-text/60 uppercase tracking-wider">
-                        Questions
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-light-text/60 dark:text-dark-text/60 uppercase tracking-wider">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white dark:bg-dark-muted divide-y divide-light-border dark:divide-dark-border">
-                    {sessions.slice(0, 10).map((session) => (
-                      <tr 
-                        key={session.id} 
-                        className="hover:bg-forest/5 dark:hover:bg-sage/5 transition-colors duration-200"
-                      >
-                        <td className="px-6 py-4">
-                          <div>
-                            <div className="text-sm font-medium text-light-text dark:text-dark-text">
-                              {session.role}
-                            </div>
-                            {session.description && (
-                              <div className="text-xs text-light-text/60 dark:text-dark-text/60 mt-1">
-                                {session.description}
-                              </div>
-                            )}
-                            <div className="text-xs text-light-text/50 dark:text-dark-text/50 mt-1">
-                              {formatDate(session.createdAt)}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`status-badge ${getDifficultyColor(session.difficulty)}`}>
-                            {session.difficulty}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`status-badge ${getStatusColor(session)}`}>
-                            {getStatusText(session)}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`text-sm font-semibold ${getScoreColor(session.summary?.overallScore || session.summary?.score || 0)}`}>
-                            {getScoreDisplay(session)}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-sm text-light-text/60 dark:text-dark-text/60">
-                          {session.questions?.length || 0}
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm font-medium space-x-2">
-                          {session.status === 'in_progress' && !session.completed && (
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={() => handleContinueSession(session.id)}
-                            >
-                              Continue
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleViewSession(session.id)}
-                          >
-                            View Details
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-              </div>
-
-      {/* Quick Actions */}
-      <div className="mt-8 sm:mt-12">
-        <h2 className="text-xl sm:text-2xl font-bold text-light-text dark:text-dark-text mb-6">
-          Quick Actions
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-          <div className="card card-interactive p-6" onClick={() => navigate('/coaches')}>
-            <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/20 rounded-lg flex items-center justify-center mb-4">
-              <svg className="w-6 h-6 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-            </div>
-            <h3 className="text-lg font-semibold text-light-text dark:text-dark-text mb-2">
-              Interview Coaches
-                        </h3>
-            <p className="text-sm text-light-text/60 dark:text-dark-text/60">
-              Browse pre-made interview coaches for different roles and companies.
-                        </p>
-                      </div>
-
-          <div className="card card-interactive p-6" onClick={() => navigate('/progress')}>
-            <div className="w-12 h-12 bg-green-100 dark:bg-green-900/20 rounded-lg flex items-center justify-center mb-4">
-              <svg className="w-6 h-6 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                      </svg>
-                    </div>
-            <h3 className="text-lg font-semibold text-light-text dark:text-dark-text mb-2">
-              Progress Analytics
-            </h3>
-            <p className="text-sm text-light-text/60 dark:text-dark-text/60">
-              View detailed analytics and track your improvement over time.
-            </p>
-                    </div>
-                    
-          <div className="card card-interactive p-6" onClick={handleStartInterview}>
-            <div className="w-12 h-12 bg-forest/10 dark:bg-sage/10 rounded-lg flex items-center justify-center mb-4">
-              <svg className="w-6 h-6 text-forest dark:text-sage" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-              </svg>
-            </div>
-            <h3 className="text-lg font-semibold text-light-text dark:text-dark-text mb-2">
-              Practice Interview
-            </h3>
-                      <p className="text-sm text-light-text/60 dark:text-dark-text/60">
-              Start a new interview session with AI-powered questions and feedback.
-            </p>
-                </div>
-        </div>
+        </aside>
       </div>
     </div>
   );

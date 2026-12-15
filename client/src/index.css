@@ -458,8 +458,8 @@ html {
 
 .interview-layout {
   /* Fill exactly the space below the sticky header */
-  height: calc(100dvh - var(--header-height));
-  height: calc(100vh - var(--header-height)); /* Fallback */
+  height: calc(100vh - var(--header-height)); /* Fallback for older browsers */
+  height: calc(100dvh - var(--header-height)); /* Visible height on phones, excluding browser bars */
   display: flex;
   flex-direction: column;
   overflow: hidden;
