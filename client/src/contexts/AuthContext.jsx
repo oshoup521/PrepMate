@@ -116,6 +116,12 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    // The next login shows the "out of interviews" packs prompt again.
+    try {
+      Object.keys(sessionStorage)
+        .filter((k) => k.startsWith('packsPromptShown:'))
+        .forEach((k) => sessionStorage.removeItem(k));
+    } catch { /* storage unavailable */ }
     setToken(null);
     setCurrentUser(null);
   };

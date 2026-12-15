@@ -5,6 +5,8 @@ import interviewService from '../services/interviewService';
 import { LoadingPage, Button } from './LoadingSpinner';
 import { showErrorToast } from '../utils/errorHandler';
 import PlanCard from './PlanCard';
+import NoCreditsModal from './NoCreditsModal';
+import { interviewsLeft, isFreeUser } from '../utils/plan';
 
 const Dashboard = () => {
   const [sessions, setSessions] = useState([]);
@@ -16,12 +18,27 @@ const Dashboard = () => {
     inProgressSessions: 0,
     averageScore: null
   });
-  const { currentUser } = useContext(AuthContext);
+  const { currentUser, refreshUser } = useContext(AuthContext);
   const navigate = useNavigate();
+  const [showPacks, setShowPacks] = useState(false);
+  const [userChecked, setUserChecked] = useState(false);
 
   useEffect(() => {
     fetchDashboardData();
+    // Fresh credit count, so the prompt below never runs on a stale cached user.
+    Promise.resolve(refreshUser?.()).finally(() => setUserChecked(true));
   }, []);
+
+  // No interviews left: show the packs once per sign-in session, e.g. right after
+  // logging back in. "Not now" keeps it closed until the next session.
+  useEffect(() => {
+    if (!userChecked || !currentUser?.id) return;
+    if (interviewsLeft(currentUser) > 0) return;
+    const key = `packsPromptShown:${currentUser.id}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+    setShowPacks(true);
+  }, [userChecked, currentUser]);
 
   const fetchDashboardData = async () => {
     try {
@@ -65,6 +82,11 @@ const Dashboard = () => {
   };
 
   const handleStartInterview = () => {
+    // With no interviews left, offer the packs here instead of the setup screen.
+    if (currentUser && interviewsLeft(currentUser) === 0) {
+      setShowPacks(true);
+      return;
+    }
     navigate('/interview');
   };
 
@@ -165,6 +187,12 @@ const Dashboard = () => {
 
   return (
     <div className="container-responsive py-6 sm:py-10">
+      <NoCreditsModal
+        open={showPacks}
+        isFreeUser={isFreeUser(currentUser)}
+        onBuy={() => { setShowPacks(false); navigate('/upgrade'); }}
+        onClose={() => setShowPacks(false)}
+      />
       {/* Greeting + main actions */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-6 sm:mb-8">
         <div>

@@ -4,7 +4,7 @@ import AuthContext from '../contexts/AuthContext';
 import ThemeToggle from './ThemeToggle';
 import Logo from './Logo';
 import { Button, IconButton } from './LoadingSpinner';
-import { creditsShortLabel, isFreeUser, FREE_PLAN_LINE } from '../utils/plan';
+import { creditsShortLabel, isFreeUser, interviewsLeft, FREE_PLAN_LINE } from '../utils/plan';
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -52,6 +52,10 @@ const Header = () => {
   const planClasses = isPro
     ? 'bg-forest text-white'
     : 'bg-sand-200 text-olive-800 dark:bg-sand/15 dark:text-sand';
+
+  // Always-visible way to buy interviews, not only when an interview hits the limit.
+  const outOfInterviews = !!currentUser && interviewsLeft(currentUser) === 0;
+  const buyLabel = outOfInterviews ? 'Buy interviews' : isPro ? 'Buy more' : 'Upgrade';
 
   const navItems = [
     { path: '/dashboard', label: 'Dashboard', icon: (
@@ -111,6 +115,22 @@ const Header = () => {
 
           {/* Right Side Actions */}
           <div className="flex items-center space-x-2">
+            {currentUser && (
+              <Link
+                to="/upgrade"
+                onClick={closeMenu}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                  outOfInterviews || !isPro
+                    ? 'bg-forest text-white hover:bg-forest-700 dark:bg-sage dark:text-forest-900 dark:hover:bg-sage-700'
+                    : 'border border-forest/30 dark:border-sage/30 text-forest dark:text-sage hover:bg-forest/5 dark:hover:bg-sage/10'
+                } ${isActive('/upgrade') ? 'ring-2 ring-forest/30 dark:ring-sage/30' : ''}`}
+              >
+                <svg className="w-4 h-4 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                </svg>
+                {buyLabel}
+              </Link>
+            )}
             {/* Theme Toggle */}
             <ThemeToggle />
 
@@ -310,6 +330,20 @@ const Header = () => {
                   <span className="font-medium">{item.label}</span>
                 </Link>
               ))}
+              <Link
+                to="/upgrade"
+                onClick={closeMenu}
+                className={`flex items-center space-x-3 px-3 py-3 rounded-lg transition-colors duration-200 touch-manipulation ${
+                  isActive('/upgrade')
+                    ? 'bg-forest/10 dark:bg-sage/10 text-forest dark:text-sage'
+                    : 'text-light-text dark:text-dark-text hover:bg-forest/5 dark:hover:bg-sage/5'
+                }`}
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                </svg>
+                <span className="font-medium">Plans and packs</span>
+              </Link>
             </nav>
           </div>
 
