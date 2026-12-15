@@ -186,12 +186,13 @@ export class AuthService {
       resetExpires
     );
     
-    // Email sending disabled
-    // await this.emailService.sendPasswordResetEmail(
-    //   user.email,
-    //   resetToken,
-    //   user.name
-    // );
+    // Never throws: a send failure is logged and the same reply goes back,
+    // so the response doesn't reveal whether the account exists.
+    await this.emailService.sendPasswordResetEmail(
+      user.email,
+      resetToken,
+      user.name
+    );
 
     return {
       message: 'If an account with that email exists, a password reset link has been sent.',
