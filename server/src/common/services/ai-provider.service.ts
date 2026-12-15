@@ -8,38 +8,66 @@ interface PoolEntry {
   model: string;
 }
 
-// Flat ordered pool — tried left-to-right on every failure.
-// Groq first (fastest free tier), then several OpenRouter free models
-// (429 often so we spread across models), Cerebras and Gemini as final fallbacks.
-const MODEL_POOL = [
-  'groq/llama-3.3-70b-versatile',
-  'openrouter/google/gemma-4-31b-it:free',
-  'openrouter/qwen/qwen3-next-80b-a3b-instruct:free',
-  'openrouter/meta-llama/llama-3.3-70b-instruct:free',
-  'openrouter/openai/gpt-oss-120b:free',
-  'openrouter/z-ai/glm-4.5-air:free',
-  'openrouter/meta-llama/llama-3.2-3b-instruct:free',
-  'cerebras/llama3.1-8b',
-  'gemini/gemini-2.0-flash',
-];
+/**
+ * What a call is for. Each purpose has its own short, ordered model list:
+ * - grader: scores answers and writes the session summary. Needs a strong,
+ *   consistent model, so the same answer gets the same grade.
+ * - interviewer: writes the next question. A cheaper, fast model is enough.
+ */
+export type AIPurpose = 'grader' | 'interviewer';
+
+// Defaults: one primary model plus one fallback of similar strength.
+// Small models (3B/8B) are deliberately left out: they grade inconsistently.
+// Override with AI_GRADER_MODELS / AI_INTERVIEWER_MODELS (comma-separated
+// "provider/model" entries, e.g. "openrouter/google/gemini-3-flash-preview").
+const DEFAULT_MODELS: Record<AIPurpose, string[]> = {
+  grader: [
+    'openrouter/google/gemini-3-flash-preview',
+    'groq/llama-3.3-70b-versatile',
+  ],
+  interviewer: [
+    'openrouter/google/gemini-2.5-flash-lite',
+    'groq/llama-3.3-70b-versatile',
+  ],
+};
+
+const ENV_KEYS: Record<AIPurpose, string> = {
+  grader: 'AI_GRADER_MODELS',
+  interviewer: 'AI_INTERVIEWER_MODELS',
+};
+
+// Low temperature for grading keeps scores steady; a little more for questions.
+const TEMPERATURE: Record<AIPurpose, number> = {
+  grader: 0.2,
+  interviewer: 0.7,
+};
 
 @Injectable()
 export class AIProviderService {
   private readonly logger = new Logger(AIProviderService.name);
-  private readonly pool: PoolEntry[];
+  private readonly pools: Record<AIPurpose, PoolEntry[]>;
 
   constructor(private configService: ConfigService) {
     const clients = this.buildClients();
-    this.pool = MODEL_POOL
-      .map(entry => this.resolveEntry(entry, clients))
-      .filter((e): e is PoolEntry => e !== null);
+    this.pools = {
+      grader: this.buildPool('grader', clients),
+      interviewer: this.buildPool('interviewer', clients),
+    };
 
-    if (this.pool.length === 0) {
+    if (this.pools.grader.length === 0 && this.pools.interviewer.length === 0) {
       throw new Error(
-        'No AI provider API keys configured. Set at least one of: GROQ_API_KEY, OPENROUTER_API_KEY, CEREBRAS_API_KEY, GEMINI_API_KEY',
+        'No usable AI models. Set OPENROUTER_API_KEY and/or GROQ_API_KEY (or CEREBRAS_API_KEY / GEMINI_API_KEY with AI_GRADER_MODELS and AI_INTERVIEWER_MODELS pointing at those providers).',
       );
     }
-    this.logger.log(`AI pool ready (${this.pool.length} entries): ${this.pool.map(e => e.label).join(' → ')}`);
+
+    for (const purpose of Object.keys(this.pools) as AIPurpose[]) {
+      const pool = this.pools[purpose];
+      if (pool.length === 0) {
+        this.logger.warn(`No ${purpose} models have an API key; ${purpose} calls will use the other pool.`);
+      } else {
+        this.logger.log(`AI ${purpose} pool (${pool.length}): ${pool.map(e => e.label).join(' → ')}`);
+      }
+    }
   }
 
   private buildClients(): Record<string, OpenAI | null> {
@@ -47,18 +75,18 @@ export class AIProviderService {
 
     return {
       groq: get('GROQ_API_KEY')
-        ? new OpenAI({ baseURL: 'https://api.groq.com/openai/v1', apiKey: get('GROQ_API_KEY'), timeout: 8000 })
+        ? new OpenAI({ baseURL: 'https://api.groq.com/openai/v1', apiKey: get('GROQ_API_KEY'), timeout: 15000 })
         : null,
       openrouter: get('OPENROUTER_API_KEY')
         ? new OpenAI({
             baseURL: 'https://openrouter.ai/api/v1',
             apiKey: get('OPENROUTER_API_KEY'),
-            timeout: 10000,
+            timeout: 20000,
             defaultHeaders: { 'HTTP-Referer': 'https://prepmate.app', 'X-Title': 'PrepMate' },
           })
         : null,
       cerebras: get('CEREBRAS_API_KEY')
-        ? new OpenAI({ baseURL: 'https://api.cerebras.ai/v1', apiKey: get('CEREBRAS_API_KEY'), timeout: 8000 })
+        ? new OpenAI({ baseURL: 'https://api.cerebras.ai/v1', apiKey: get('CEREBRAS_API_KEY'), timeout: 15000 })
         : null,
       gemini: get('GEMINI_API_KEY')
         ? new OpenAI({
@@ -70,8 +98,23 @@ export class AIProviderService {
     };
   }
 
+  private buildPool(purpose: AIPurpose, clients: Record<string, OpenAI | null>): PoolEntry[] {
+    const fromEnv = (this.configService.get<string>(ENV_KEYS[purpose]) ?? '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    const ids = fromEnv.length > 0 ? fromEnv : DEFAULT_MODELS[purpose];
+    return ids
+      .map(id => this.resolveEntry(id, clients))
+      .filter((e): e is PoolEntry => e !== null);
+  }
+
   private resolveEntry(poolId: string, clients: Record<string, OpenAI | null>): PoolEntry | null {
     const slash = poolId.indexOf('/');
+    if (slash <= 0) {
+      this.logger.warn(`Ignoring malformed model entry "${poolId}" (expected provider/model)`);
+      return null;
+    }
     const provider = poolId.slice(0, slash);
     const model = poolId.slice(slash + 1);
     const client = clients[provider];
@@ -79,51 +122,65 @@ export class AIProviderService {
     return { label: poolId, client, model };
   }
 
+  private poolFor(purpose: AIPurpose): PoolEntry[] {
+    const pool = this.pools[purpose];
+    if (pool.length > 0) return pool;
+    return purpose === 'grader' ? this.pools.interviewer : this.pools.grader;
+  }
+
   async complete(
     messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
-    options: { timeoutMs?: number; json?: boolean } = {},
+    options: { timeoutMs?: number; json?: boolean; purpose?: AIPurpose } = {},
   ): Promise<string> {
+    const purpose = options.purpose ?? 'grader';
     const errors: string[] = [];
 
-    for (const entry of this.pool) {
+    for (const entry of this.poolFor(purpose)) {
       try {
-        this.logger.debug(`Trying: ${entry.label}`);
+        this.logger.debug(`[${purpose}] trying: ${entry.label}`);
         const response = await entry.client.chat.completions.create(
           {
             model: entry.model,
             messages,
+            temperature: TEMPERATURE[purpose],
             ...(options.json ? { response_format: { type: 'json_object' } } : {}),
           },
           options.timeoutMs ? { timeout: options.timeoutMs } : undefined,
         );
         const text = response.choices[0]?.message?.content ?? '';
-        this.logger.debug(`${entry.label} succeeded`);
+        if (!text.trim()) {
+          errors.push(`${entry.label}: empty response`);
+          continue;
+        }
+        this.logger.debug(`[${purpose}] ${entry.label} succeeded`);
         return text;
       } catch (error) {
         const msg = (error as Error)?.message ?? String(error);
-        this.logger.warn(`${entry.label} failed: ${msg}`);
+        this.logger.warn(`[${purpose}] ${entry.label} failed: ${msg}`);
         errors.push(`${entry.label}: ${msg}`);
       }
     }
 
-    throw new Error(`All AI providers failed — ${errors.join(' | ')}`);
+    throw new Error(`All ${purpose} models failed — ${errors.join(' | ')}`);
   }
 
   async *stream(
     messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+    purpose: AIPurpose = 'interviewer',
   ): AsyncGenerator<string> {
     const errors: string[] = [];
 
-    for (const entry of this.pool) {
+    for (const entry of this.poolFor(purpose)) {
+      let started = false;
       try {
-        this.logger.debug(`Streaming from: ${entry.label}`);
+        this.logger.debug(`[${purpose}] streaming from: ${entry.label}`);
         const aiStream = await entry.client.chat.completions.create({
           model: entry.model,
           messages,
+          temperature: TEMPERATURE[purpose],
           stream: true,
         });
 
-        let started = false;
         for await (const chunk of aiStream) {
           const text = chunk.choices[0]?.delta?.content ?? '';
           if (text) {
@@ -139,11 +196,14 @@ export class AIProviderService {
         return;
       } catch (error) {
         const msg = (error as Error)?.message ?? String(error);
-        this.logger.warn(`Stream ${entry.label} failed: ${msg}`);
+        this.logger.warn(`[${purpose}] stream ${entry.label} failed: ${msg}`);
         errors.push(`${entry.label}: ${msg}`);
+        // Tokens already reached the client: switching models now would splice
+        // two different answers together, so stop and let the caller handle it.
+        if (started) break;
       }
     }
 
-    throw new Error(`All AI providers failed for streaming — ${errors.join(' | ')}`);
+    throw new Error(`All ${purpose} models failed for streaming — ${errors.join(' | ')}`);
   }
 }

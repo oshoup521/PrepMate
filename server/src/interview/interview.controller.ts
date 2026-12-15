@@ -182,9 +182,11 @@ export class InterviewController {
     try {
       this.logger.debug(`Evaluating answer for role: ${evaluateAnswerDto.jobRole}`);
       return await this.interviewService.evaluateAnswer(
-        evaluateAnswerDto.question, 
-        evaluateAnswerDto.answer, 
-        evaluateAnswerDto.jobRole
+        evaluateAnswerDto.question,
+        evaluateAnswerDto.answer,
+        evaluateAnswerDto.jobRole,
+        evaluateAnswerDto.difficulty,
+        evaluateAnswerDto.answerKey,
       );
     } catch (error) {
       this.logger.error(`Error evaluating answer: ${error.message}`);
@@ -273,6 +275,7 @@ export class InterviewController {
         evaluateAnswerDto.answer,
         evaluateAnswerDto.jobRole,
         evaluateAnswerDto.difficulty,
+        evaluateAnswerDto.answerKey,
       );
       for await (const event of stream) {
         res.write(`data: ${JSON.stringify(event)}\n\n`);

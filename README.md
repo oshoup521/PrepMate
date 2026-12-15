@@ -1,6 +1,6 @@
 # PrepMate: AI-Powered Interview Coach
 
-An intuitive, responsive web application that simulates technical interviews using AI (Google's Gemini API) to provide personalized feedback, helping users improve their interview skills and boost confidence.
+An intuitive, responsive web application that simulates technical interviews using AI (any OpenAI-compatible provider: OpenRouter, Groq, Cerebras or Gemini) to provide personalized feedback, helping users improve their interview skills and boost confidence.
 
 ![PrepMate](https://github.com/yourusername/PrepMate/raw/main/client/public/preview.png)
 
@@ -18,7 +18,7 @@ An intuitive, responsive web application that simulates technical interviews usi
 | -------- | ---------------------------- | ----------------------------------------------- |
 | Frontend | React + Vite + Tailwind CSS  | Modern, responsive UI with utility-first CSS    |
 | Backend  | NestJS + TypeScript          | Scalable, type-safe server architecture         |
-| AI Model | Google's Gemini API          | Advanced language model for realistic interviews |
+| AI Model | OpenRouter / Groq / Gemini   | Separate grader and interviewer models, set in `server/.env` |
 | State    | React Context API            | Efficient state management with theme support   |
 
 ## Getting Started

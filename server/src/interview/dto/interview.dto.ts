@@ -103,6 +103,11 @@ export class EvaluateAnswerDto {
   @IsOptional()
   @IsEnum(['easy', 'medium', 'hard'], { message: 'Difficulty must be easy, medium, or hard' })
   difficulty?: string;
+
+  @IsOptional()
+  @IsString({ message: 'Answer key must be a string' })
+  @Length(0, 4000, { message: 'Answer key must be less than 4000 characters' })
+  answerKey?: string;
 }
 
 export class SessionParamsDto {

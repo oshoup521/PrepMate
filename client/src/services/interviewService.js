@@ -53,12 +53,14 @@ export const interviewService = {
     }
   },
 
-  evaluateAnswer: async (question, answer, jobRole) => {
+  evaluateAnswer: async (question, answer, jobRole, difficulty, answerKey) => {
     try {
       const response = await apiClient.post('/interview/evaluate-answer', {
         question,
         answer,
         jobRole,
+        ...(difficulty ? { difficulty } : {}),
+        ...(answerKey ? { answerKey: answerKey.slice(0, 4000) } : {}),
       });
       return response.data;
     } catch (error) {
@@ -112,7 +114,7 @@ export const interviewService = {
     }
   },
 
-  evaluateAnswerStream: async (question, answer, jobRole, difficulty, onToken, onDone, onError) => {
+  evaluateAnswerStream: async (question, answer, jobRole, difficulty, onToken, onDone, onError, answerKey) => {
     const token = localStorage.getItem('token');
     try {
       const response = await fetch(`${API_URL}/interview/evaluate-answer/stream`, {
@@ -121,7 +123,13 @@ export const interviewService = {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ question, answer, jobRole, difficulty }),
+        body: JSON.stringify({
+          question,
+          answer,
+          jobRole,
+          difficulty,
+          ...(answerKey ? { answerKey: answerKey.slice(0, 4000) } : {}),
+        }),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       await interviewService._readSSEStream(response, onToken, onDone, onError);

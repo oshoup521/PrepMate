@@ -84,6 +84,9 @@ const InterviewSession = () => {
   const [currentSession, setCurrentSession] = useState(null);
   const [messages, setMessages] = useState([]);
   const [currentQuestion, setCurrentQuestion] = useState('');
+  // Ideal-answer points generated with the question; sent to the grader so it
+  // scores against what a strong answer should cover.
+  const [currentAnswerKey, setCurrentAnswerKey] = useState('');
   const [summary, setSummary] = useState(null);
   const [showConfetti, setShowConfetti] = useState(false);
   
@@ -209,6 +212,7 @@ const InterviewSession = () => {
       
       if (!hasAnswerForLastQuestion && session.questions?.[lastQuestionIndex]) {
         setCurrentQuestion(session.questions[lastQuestionIndex]);
+        setCurrentAnswerKey('');
       } else {
         // Generate new question using session data
         console.log('Generating new question for resumed session:', { role: session.role, difficulty: session.difficulty });
@@ -333,6 +337,7 @@ const InterviewSession = () => {
             );
           });
           setCurrentQuestion(data.question);
+          setCurrentAnswerKey(data.isFallback ? '' : (data.context || ''));
         },
         (error) => {
           console.error('Question stream error:', error);
@@ -344,7 +349,7 @@ const InterviewSession = () => {
             }
             return [...prev, { sender: 'ai', text: fallback }];
           });
-          setCurrentQuestion(fallback);
+          setCurrentQuestion(fallback); setCurrentAnswerKey('');
         },
       );
     } catch (error) {
@@ -358,7 +363,7 @@ const InterviewSession = () => {
         }
         return [...prev, { sender: 'ai', text: fallbackQuestion }];
       });
-      setCurrentQuestion(fallbackQuestion);
+      setCurrentQuestion(fallbackQuestion); setCurrentAnswerKey('');
       scrollToBottom(200);
     } finally {
       setIsGeneratingQuestion(false);
@@ -411,6 +416,7 @@ const InterviewSession = () => {
             );
           });
           setCurrentQuestion(data.question);
+          setCurrentAnswerKey(data.isFallback ? '' : (data.context || ''));
         },
         (error) => {
           console.error('Question stream error:', error);
@@ -423,7 +429,7 @@ const InterviewSession = () => {
             }
             return [...prev, { sender: 'ai', text: fallback }];
           });
-          setCurrentQuestion(fallback);
+          setCurrentQuestion(fallback); setCurrentAnswerKey('');
         },
       );
     } catch (error) {
@@ -437,7 +443,7 @@ const InterviewSession = () => {
         }
         return [...prev, { sender: 'ai', text: fallbackQuestion }];
       });
-      setCurrentQuestion(fallbackQuestion);
+      setCurrentQuestion(fallbackQuestion); setCurrentAnswerKey('');
       scrollToBottom(200);
     } finally {
       setIsGeneratingQuestion(false);
@@ -481,16 +487,17 @@ const InterviewSession = () => {
             },
             (data) => resolve(data),
             (error) => reject(error),
+            currentAnswerKey,
           );
         });
       } catch (evalError) {
-        console.error('Failed to evaluate answer, using fallback:', evalError);
-        const answerLen = answer.trim().length;
+        // Never invent a score: an honest "not graded" beats a number made up from answer length.
+        console.error('Failed to evaluate answer:', evalError);
         evaluation = {
-          score: answerLen > 500 ? 7 : answerLen > 200 ? 6 : answerLen > 50 ? 5 : 4,
-          feedback: 'Your answer has been recorded. AI evaluation is temporarily unavailable.',
-          improvement_areas: 'Continue practicing and elaborate on your answers with specific examples.',
-          isFallback: true,
+          score: null,
+          feedback: "I couldn't grade this answer right now because the AI service didn't respond. Your answer is saved.",
+          improvement_areas: '',
+          gradingFailed: true,
         };
       }
 
@@ -512,7 +519,7 @@ const InterviewSession = () => {
       if (!isLastQuestion) {
         await generateQuestion({
           lastAnswer: answer,
-          lastScore: evaluation?.score,
+          lastScore: typeof evaluation?.score === 'number' ? evaluation.score : null,
           questionNumber: answeredCount + 1,
         });
       }
@@ -616,6 +623,7 @@ const InterviewSession = () => {
     setCurrentSession(null);
     setMessages([]);
     setCurrentQuestion('');
+    setCurrentAnswerKey('');
     setSummary(null);
     setShowConfetti(false);
     setQuestionTimings([]);
@@ -1006,6 +1014,7 @@ const InterviewSession = () => {
                               ) : message.evaluation ? (
                                 <div className="inline-flex items-center space-x-2 flex-wrap justify-end gap-y-1">
                                   <div className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
+                                    typeof message.evaluation.score !== 'number' ? 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' :
                                     message.evaluation.score >= 8 ? 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400' :
                                     message.evaluation.score >= 6 ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400' :
                                     message.evaluation.score >= 4 ? 'bg-orange-100 text-orange-800 dark:bg-orange-900/20 dark:text-orange-400' :
@@ -1014,7 +1023,7 @@ const InterviewSession = () => {
                                     <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
                                       <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
                                     </svg>
-                                    Score: {message.evaluation.score}/10
+                                    {typeof message.evaluation.score === 'number' ? `Score: ${message.evaluation.score}/10` : 'Not graded'}
                                   </div>
                                   {message.timeTaken !== undefined && (
                                     <div className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 font-mono">

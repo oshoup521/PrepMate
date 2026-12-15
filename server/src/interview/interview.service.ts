@@ -1,11 +1,12 @@
 import { Injectable, Logger, ForbiddenException } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { InterviewSession } from './entities/interview-session.entity';
 import { CacheService } from '../cache/cache.service';
 import { UsersService } from '../users/users.service';
-import { AIProviderService } from '../common/services/ai-provider.service';
+import { AIProviderService, AIPurpose } from '../common/services/ai-provider.service';
 import { getPromptConfig } from './prompts';
 
 @Injectable()
@@ -270,36 +271,41 @@ export class InterviewService {
     };
   }
 
-  private getFallbackEvaluation(answer: string): { score: number; feedback: string; improvement_areas: string; isFallback: boolean } {
-    const len = answer.trim().length;
-    let score: number;
-    let feedback: string;
-    let improvement_areas: string;
+  /**
+   * Used when no grading model answered. We never invent a score here: a made-up
+   * number (the old version scored by answer length) is worse than no score for
+   * someone preparing for a real interview.
+   */
+  private getUngradedEvaluation(): { score: null; feedback: string; improvement_areas: string; gradingFailed: true } {
+    return {
+      score: null,
+      feedback: "I couldn't grade this answer right now because the AI service didn't respond. Your answer is saved.",
+      improvement_areas: '',
+      gradingFailed: true,
+    };
+  }
 
-    if (len < 50) {
-      score = 4;
-      feedback = "Thanks for your response. I'd love to hear more detail — expanding on your reasoning helps me understand your thinking process.";
-      improvement_areas = "Try to provide more depth. Walk through your thought process step by step and include concrete examples or experiences.";
-    } else if (len < 200) {
-      score = 5;
-      feedback = "Good start! You touched on some key points. Adding specific examples from your experience would strengthen this answer considerably.";
-      improvement_areas = "Build on this foundation by including real-world examples and exploring the 'why' behind your decisions.";
-    } else if (len < 500) {
-      score = 6;
-      feedback = "Nice work covering the main points. Your answer shows a solid understanding of the topic. More specific technical details would take this to the next level.";
-      improvement_areas = "Consider adding concrete examples from past experience and exploring edge cases or trade-offs in your answers.";
-    } else {
-      score = 7;
-      feedback = "Well done — you gave a thorough and detailed response that covers the topic well. It's clear you've thought about this.";
-      improvement_areas = "Keep refining your answers to be concise while maintaining depth — interviewers appreciate both thoroughness and clarity.";
-    }
+  private hashKey(...parts: Array<string | undefined>): string {
+    return createHash('sha256').update(parts.map(p => p ?? '').join('\u0000')).digest('hex');
+  }
 
-    return { score, feedback, improvement_areas, isFallback: true };
+  /** Internal ideal-answer points generated with the question, passed to the grader. */
+  private buildAnswerKeyBlock(answerKey?: string): string {
+    const key = answerKey?.trim();
+    if (!key || key === 'No structured context available') return '';
+    return `\n\nAnswer key (internal reference for grading; points a strong answer should cover — do not quote it back verbatim, and credit correct points the key misses):\n${key}`;
+  }
+
+  /** Parse a score into an integer 1-10, or null when the model gave none. */
+  private normalizeScore(value: unknown): number | null {
+    const n = typeof value === 'number' ? value : parseInt(String(value ?? ''), 10);
+    if (!Number.isFinite(n)) return null;
+    return Math.min(10, Math.max(1, Math.round(n)));
   }
 
   private async callAIWithTimeout<T>(
     messages: Array<{ role: 'system' | 'user'; content: string }>,
-    options: { timeoutMs?: number; json?: boolean } = {},
+    options: { timeoutMs?: number; json?: boolean; purpose?: AIPurpose } = {},
   ): Promise<T> {
     return this.aiProviderService.complete(messages, options) as unknown as T;
   }
@@ -335,7 +341,7 @@ export class InterviewService {
       if (lastAnswer) {
         parts.push(`Candidate's last answer: "${lastAnswer}"`);
 
-        if (lastScore !== undefined) {
+        if (typeof lastScore === 'number') {
           if (lastScore >= 8) {
             parts.push(`They answered very well (score ${lastScore}/10). Build on their strength — ask a more challenging follow-up or push into a harder aspect of the same topic.`);
           } else if (lastScore <= 4) {
@@ -376,31 +382,13 @@ export class InterviewService {
       this.validateRole(role);
       this.validateDifficulty(difficulty);
 
-      // Create a more specific cache key that includes context hash to avoid repeated questions
-      const contextHash = context ? Buffer.from(context).toString('base64').slice(0, 20) : 'default';
-      const cacheKey = `question:${role}:${difficulty}:${contextHash}`;
-      
-      // Skip caching if context contains previous questions to ensure uniqueness
-      const shouldCache = !context || !context.includes('Previous questions');
-      
-      if (shouldCache) {
-        const cachedQuestion = await this.cacheService.get<any>(cacheKey);
-        
-        if (cachedQuestion && typeof cachedQuestion === 'object' && cachedQuestion.question) {
-          this.logger.debug(`Cache hit for question generation: ${cacheKey}`);
-          return {
-            ...cachedQuestion,
-            fromCache: true,
-            timestamp: new Date().toISOString()
-          };
-        }
-      }
-
+      // Questions are not cached: a cached opener meant every user who picked the
+      // same role and difficulty got the identical first question.
       this.logger.debug(`Generating new question for role: ${role}, difficulty: ${difficulty}`);
 
       const messages = this.buildQuestionMessages({ role, difficulty, context, lastAnswer, lastScore, questionNumber, streaming: false });
 
-      const text = await this.callAIWithTimeout<string>(messages, { json: true });
+      const text = await this.callAIWithTimeout<string>(messages, { json: true, purpose: 'interviewer' });
 
       let questionData;
 
@@ -447,18 +435,13 @@ export class InterviewService {
         }
       }
 
-      // Cache the generated question for 30 minutes (only if we should cache)
-      if (shouldCache) {
-        await this.cacheService.set(cacheKey, questionData, 1800000);
-      }
-      
       return questionData;
       
     } catch (error) {
       this.logger.error('Error generating question:', error);
       throw new Error(`Failed to generate question: ${error.message}`);
     }
-  }  async evaluateAnswer(question: string, answer: string, role: string): Promise<any> {
+  }  async evaluateAnswer(question: string, answer: string, role: string, difficulty: string = 'medium', answerKey?: string): Promise<any> {
     try {
       // Normalize and validate inputs
       role = this.normalizeRole(role);
@@ -474,7 +457,9 @@ export class InterviewService {
       }
 
       // Try to get from cache first
-      const cacheKey = `evaluation:${Buffer.from(question + answer + role).toString('base64').slice(0, 50)}`;
+      // Hash the full inputs: the old key kept only the first 50 base64 characters,
+      // which covered just the question, so different answers shared one grade.
+      const cacheKey = `evaluation:${this.hashKey(question, answer, role, difficulty, answerKey)}`;
       const cachedEvaluation = await this.cacheService.get<any>(cacheKey);
       
       if (cachedEvaluation && typeof cachedEvaluation === 'object' && cachedEvaluation.score !== undefined) {
@@ -488,14 +473,20 @@ export class InterviewService {
 
       this.logger.debug(`Evaluating answer for role: ${role}`);
 
-      const evalPromptConfig = getPromptConfig(role, 'medium');
+      const evalPromptConfig = getPromptConfig(role, difficulty);
       const systemMsg = evalPromptConfig.evaluator.persona;
-      const userMsg = `Question: "${question}"\nCandidate's answer: "${answer}"\n\n${evalPromptConfig.evaluator.scoringNote}\n\nAcknowledge what they did well, gently note gaps, stay encouraging. Keep it to 2-4 sentences.\n\nRespond with valid JSON only: {"score": <integer 1-10>, "feedback": "...", "improvement_areas": "..."}`;
+      const userMsg = `Question: "${question}"\nCandidate's answer: "${answer}"${this.buildAnswerKeyBlock(answerKey)}\n\n${evalPromptConfig.evaluator.scoringNote}\n\nAcknowledge what they did well, gently note gaps, stay encouraging. Keep it to 2-4 sentences.\n\nRespond with valid JSON only: {"score": <integer 1-10>, "feedback": "...", "improvement_areas": "..."}`;
 
-      const text = await this.callAIWithTimeout<string>(
-        [{ role: 'system', content: systemMsg }, { role: 'user', content: userMsg }],
-        { json: true },
-      );
+      let text: string;
+      try {
+        text = await this.callAIWithTimeout<string>(
+          [{ role: 'system', content: systemMsg }, { role: 'user', content: userMsg }],
+          { json: true, purpose: 'grader' },
+        );
+      } catch (aiError) {
+        this.logger.warn(`Grading failed, returning ungraded result: ${aiError.message}`);
+        return { ...this.getUngradedEvaluation(), timestamp: new Date().toISOString() };
+      }
 
       let evaluationData;
 
@@ -519,7 +510,7 @@ export class InterviewService {
           } catch (e2) {
             // If that fails too, return the raw text with a default structure
             evaluationData = {
-              score: 'N/A',
+              score: null,
               feedback: text,
               improvement_areas: 'No structured improvement areas available',
               timestamp: new Date().toISOString()
@@ -528,7 +519,7 @@ export class InterviewService {
         } else {
           // If no JSON pattern found, return the raw text
           evaluationData = {
-            score: 'N/A',
+            score: null,
             feedback: text,
             improvement_areas: 'No structured improvement areas available',
             timestamp: new Date().toISOString()
@@ -536,8 +527,12 @@ export class InterviewService {
         }
       }
 
-      // Cache the evaluation for 1 hour
-      await this.cacheService.set(cacheKey, evaluationData, 3600000);
+      evaluationData.score = this.normalizeScore(evaluationData.score);
+
+      // Cache only real grades, for 1 hour
+      if (evaluationData.score !== null) {
+        await this.cacheService.set(cacheKey, evaluationData, 3600000);
+      }
         return evaluationData;
       
     } catch (error) {
@@ -563,7 +558,7 @@ export class InterviewService {
     try {
       let accumulated = '';
 
-      for await (const text of this.aiProviderService.stream(messages)) {
+      for await (const text of this.aiProviderService.stream(messages, 'interviewer')) {
         accumulated += text;
         yield { type: 'token', content: text };
       }
@@ -595,6 +590,7 @@ export class InterviewService {
     answer: string,
     role: string,
     difficulty: string = 'medium',
+    answerKey?: string,
   ): AsyncGenerator<{ type: string; content?: string; data?: any }> {
     role = this.normalizeRole(role);
     this.validateRole(role);
@@ -604,7 +600,7 @@ export class InterviewService {
 
     const evalPromptConfig = getPromptConfig(role, difficulty);
     const systemMsg = evalPromptConfig.evaluator.persona;
-    const userMsg = `Question asked: "${question}"\nCandidate's response: "${answer}"\n\n${evalPromptConfig.evaluator.scoringNote}\n\nAcknowledge what they did well (even briefly), gently note what was missing if anything, stay encouraging. Keep it to 2-4 sentences.\n\nUse this EXACT output format — do not deviate:\nLine 1: SCORE: [a single integer from 1 to 10]\nLines 2 onwards: [2-4 sentences of warm, conversational feedback as Alex]\nThen a line with exactly "---"\nThen: [1-2 sentences of friendly advice on what to study or improve, phrased as genuine guidance]`;
+    const userMsg = `Question asked: "${question}"\nCandidate's response: "${answer}"${this.buildAnswerKeyBlock(answerKey)}\n\n${evalPromptConfig.evaluator.scoringNote}\n\nAcknowledge what they did well (even briefly), gently note what was missing if anything, stay encouraging. Keep it to 2-4 sentences.\n\nUse this EXACT output format — do not deviate:\nLine 1: SCORE: [a single integer from 1 to 10]\nLines 2 onwards: [2-4 sentences of warm, conversational feedback as Alex]\nThen a line with exactly "---"\nThen: [1-2 sentences of friendly advice on what to study or improve, phrased as genuine guidance]`;
 
     try {
       let accumulated = '';
@@ -612,7 +608,7 @@ export class InterviewService {
       for await (const text of this.aiProviderService.stream([
         { role: 'system', content: systemMsg },
         { role: 'user', content: userMsg },
-      ])) {
+      ], 'grader')) {
         accumulated += text;
         yield { type: 'token', content: text };
       }
@@ -620,7 +616,7 @@ export class InterviewService {
       const firstNewline = accumulated.indexOf('\n');
       const scoreLine = firstNewline !== -1 ? accumulated.slice(0, firstNewline).trim() : accumulated.trim();
       const scoreMatch = scoreLine.match(/^SCORE:\s*(\d+)/i);
-      const score = scoreMatch ? parseInt(scoreMatch[1], 10) : null;
+      const score = scoreMatch ? this.normalizeScore(scoreMatch[1]) : null;
 
       const sepMatch = accumulated.match(/\n---\s*\n/);
       const afterScore = firstNewline !== -1 ? firstNewline + 1 : 0;
@@ -638,18 +634,17 @@ export class InterviewService {
       yield {
         type: 'done',
         data: {
-          score: score ?? 'N/A',
+          score,
           feedback: feedback || accumulated.trim(),
           improvement_areas,
           timestamp: new Date().toISOString(),
         },
       };
     } catch (error) {
-      this.logger.warn(`AI evaluation stream failed, using fallback evaluation: ${error.message}`);
-      const fallback = this.getFallbackEvaluation(answer);
+      this.logger.warn(`AI evaluation stream failed, returning ungraded result: ${error.message}`);
       yield {
         type: 'done',
-        data: { ...fallback, timestamp: new Date().toISOString() },
+        data: { ...this.getUngradedEvaluation(), timestamp: new Date().toISOString() },
       };
     }
   }
@@ -896,8 +891,22 @@ export class InterviewService {
       }));
 
       const interviewText = interviewData
-        .map((item, i) => `Q${i + 1}: ${item.question}\nA${i + 1}: ${item.answer}`)
+        .map((item, i) => {
+          const ev = item.evaluation;
+          const grade = ev && typeof ev.score === 'number'
+            ? `\nPer-question grade: ${ev.score}/10. ${ev.feedback ?? ''}`
+            : '\nPer-question grade: not graded.';
+          return `Q${i + 1}: ${item.question}\nA${i + 1}: ${item.answer}${grade}`;
+        })
         .join('\n\n');
+
+      // Average of the real per-question grades, used when the summary model gives no score.
+      const gradedScores = interviewData
+        .map(item => item.evaluation?.score)
+        .filter((n): n is number => typeof n === 'number');
+      const averageGrade = gradedScores.length > 0
+        ? Math.round((gradedScores.reduce((a, b) => a + b, 0) / gradedScores.length) * 10) / 10
+        : null;
 
       const summaryPromptConfig = getPromptConfig(session.role, session.difficulty);
       const systemMsg = summaryPromptConfig.summary.persona;
@@ -905,7 +914,7 @@ export class InterviewService {
 
       const text = await this.callAIWithTimeout<string>(
         [{ role: 'system', content: systemMsg }, { role: 'user', content: userMsg }],
-        { timeoutMs: 45000, json: true },
+        { timeoutMs: 45000, json: true, purpose: 'grader' },
       );
 
       let aiSummaryData;
@@ -1076,7 +1085,7 @@ export class InterviewService {
           }
         }
         
-        return data.overallScore || 'N/A';
+        return data.overallScore || averageGrade || 'N/A';
       };
 
       // Extract and clean data with fallbacks
@@ -1092,12 +1101,15 @@ export class InterviewService {
         totalAnswers: session.answers.length,
         overallScore: extractedOverallScore,
         feedback: extractedRecommendations || 'AI analysis completed successfully.',
-        strengths: extractedStrengths.length > 0 ? extractedStrengths : ['Good engagement with the interview process'],
-        improvements: extractedImprovements.length > 0 ? extractedImprovements : ['Continue practicing to improve your skills'],
-        detailedFeedback: interviewData.map((item, index) => ({
+        strengths: extractedStrengths,
+        improvements: extractedImprovements,
+        // Built from the real per-question grades instead of a fixed sentence.
+        detailedFeedback: interviewData.map((item) => ({
           question: item.question,
           answer: item.answer,
-          feedback: `Question ${index + 1} feedback: This answer demonstrates your understanding and approach to the problem.`
+          score: typeof item.evaluation?.score === 'number' ? item.evaluation.score : null,
+          feedback: item.evaluation?.feedback || 'This answer was not graded.',
+          improvement_areas: item.evaluation?.improvement_areas || '',
         })),
         // Additional AI-generated fields for enhanced UI
         recommendations: extractedRecommendations || 'Continue practicing to improve your interview skills.',
@@ -1158,20 +1170,27 @@ export class InterviewService {
             const evalScores = (session.evaluations ?? [])
               .filter(e => e && typeof e.score === 'number')
               .map(e => e.score as number);
+            // No invented default: with no real grades the score stays empty.
             const calculatedScore = evalScores.length > 0
-              ? Math.round(evalScores.reduce((a, b) => a + b, 0) / evalScores.length)
-              : 6;
+              ? Math.round((evalScores.reduce((a, b) => a + b, 0) / evalScores.length) * 10) / 10
+              : null;
             summary = {
               totalQuestions: session.questions.length,
               totalAnswers: session.answers.length,
               overallScore: calculatedScore,
-              feedback: 'Interview completed successfully. AI analysis is temporarily unavailable — your score is based on per-question evaluations.',
-              strengths: ['Completed the interview session', 'Demonstrated effort across all questions'],
-              improvements: ['Continue practicing to sharpen your answers', 'Review topics covered in this session'],
+              feedback: calculatedScore !== null
+                ? 'The written summary is unavailable right now, so this score is the average of your per-question grades.'
+                : "Your answers are saved, but the AI service couldn't grade them right now.",
+              strengths: [],
+              improvements: (session.evaluations ?? [])
+                .map(e => e?.improvement_areas)
+                .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+                .slice(0, 3),
               detailedFeedback: session.questions.map((q, index) => ({
                 question: q,
                 answer: session.answers[index] || 'No answer provided',
-                feedback: session.evaluations?.[index]?.feedback || 'Answer recorded successfully.',
+                score: typeof session.evaluations?.[index]?.score === 'number' ? session.evaluations[index].score : null,
+                feedback: session.evaluations?.[index]?.feedback || 'This answer was not graded.',
               })),
             };
           }
